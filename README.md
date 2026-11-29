@@ -18,9 +18,14 @@ Un plugin de parkour avancé avec création de parcours, checkpoints, hologramme
 
 Utilisé sur : **Opale**.
 
+Objet `toggle-players` (1.3) : le joueur en parcours voit les autres joueurs en transparence (fantômes, sans armure ni
+objet en main), et de nouveau normalement au clic suivant. Chez lui seul, par paquets (`managers/GhostView`) : les autres
+joueurs du serveur continuent de le voir, et de voir tout le monde, normalement. L'équipe que TAB donne à chacun est
+notée au passage et rendue à la fin du parcours ou au clic suivant. Le pseudo flottant (UnlimitedNameTags) reste.
+
 ## Dépendances
 
-- Obligatoires : `PlaceholderAPI`, `FancyHolograms`, `SHInventoryPages`
+- Obligatoires : `PlaceholderAPI`, `FancyHolograms`, `SHInventoryPages`, `packetevents`
 - Optionnelles : `SHNetwork` (mode réseau)
 
 ## Commandes

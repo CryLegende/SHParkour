@@ -44,6 +44,7 @@ public class PlayerConnectionListener implements Listener {
         if (parkourManager.isInParkour(player)) {
             parkourManager.endParkour(player, false);
         }
+        parkourManager.forgetGhost(player);
 
         playerDataManager.savePlayerDataAsync();
     }

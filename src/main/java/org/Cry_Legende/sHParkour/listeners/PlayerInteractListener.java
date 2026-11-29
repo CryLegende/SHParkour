@@ -81,17 +81,12 @@ public class PlayerInteractListener implements Listener {
         ItemStack visibilityItem = player.getInventory().getItem(plugin.getConfigManager().getMainConfig().getInt("parkour-items.toggle-players.slot"));
         if (visibilityItem == null) return;
 
+        // Les autres joueurs passent en transparence chez lui seul (plus cachés : on voit encore où ils sont)
         if (newVisibility) {
-            for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
-                player.showPlayer(plugin, onlinePlayer);
-            }
+            parkourManager.restorePlayerVisibility(player);
             visibilityItem.setType(Material.LIME_DYE);
         } else {
-            for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
-                if (!onlinePlayer.equals(player)) {
-                    player.hidePlayer(plugin, onlinePlayer);
-                }
-            }
+            parkourManager.showPlayersAsGhosts(player);
             visibilityItem.setType(Material.GRAY_DYE);
         }
     }

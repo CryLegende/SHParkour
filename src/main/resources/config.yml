@@ -91,10 +91,11 @@ parkour-items:
   toggle-players:
     enabled: true
     slot: 8
-    material: "LIME_DYE" # Sera GRAY_DYE quand les joueurs sont cachés
-    name: "&aCacher les joueurs"
+    material: "LIME_DYE" # Sera GRAY_DYE quand les autres joueurs sont en transparence
+    name: "&aJoueurs transparents"
     lore:
-      - "&7Cliquez pour changer la visibilité."
+      - "&7Cliquez pour voir les autres joueurs en transparence,"
+      - "&7ou de nouveau normalement."
 
 # Mode réseau. Actif seulement si SHNetwork est installé et 'actif' vaut true : les temps, les parcours terminés
 # (récompense de première arrivée) et les récompenses de checkpoint de chaque joueur sont alors dans la base partagée

@@ -64,12 +64,15 @@ public class ParkourManager {
 
     private final ISHInventoryPagesAPI shInventoryPagesAPI;
     private final String INVENTORY_BLOCK_ID = "shparkour_in_parkour";
+    /** Joueurs vus en transparence par ceux qui l'ont choisi pendant leur parcours (objet toggle-players). */
+    private final GhostView ghosts = new GhostView("shpk_fantomes");
 
     public ParkourManager(SHParkour plugin, @Nullable ISHInventoryPagesAPI shInventoryPagesAPI) {
         this.plugin = plugin;
         this.shInventoryPagesAPI = shInventoryPagesAPI;
         startActionbarTask();
         startHeldTask();
+        ghosts.start();
     }
 
     public void loadParkours() {
@@ -335,13 +338,23 @@ public class ParkourManager {
         endParkour(player, false, false);
     }
 
-    /** Un joueur qui se connecte reste caché aux joueurs en parcours qui ont masqué les autres. */
+    /** Un joueur qui se connecte est vu en transparence par les joueurs en parcours qui l'ont choisi. */
     public void hideFromParkourViewers(Player joined) {
         for (ParkourSession session : playerSessions.values()) {
             if (session.arePlayersVisible() || session.getPlayerUUID().equals(joined.getUniqueId())) continue;
             Player viewer = Bukkit.getPlayer(session.getPlayerUUID());
-            if (viewer != null) viewer.hidePlayer(plugin, joined);
+            if (viewer != null) ghosts.add(viewer, joined);
         }
+    }
+
+    /** Le joueur voit tous les autres en transparence (ils restent normaux pour les autres joueurs). */
+    public void showPlayersAsGhosts(Player player) {
+        ghosts.addAll(player, Bukkit.getOnlinePlayers());
+    }
+
+    /** Départ d'un joueur : il n'est plus vu en transparence par personne. */
+    public void forgetGhost(Player player) {
+        ghosts.quit(player);
     }
 
     private void handleRewards(Player player, Parkour parkour, boolean isFirstCompletion) {
@@ -487,6 +500,7 @@ public class ParkourManager {
         });
         if (actionbarTask != null) actionbarTask.cancel();
         if (heldTask != null) heldTask.cancel();
+        ghosts.stop();
     }
 
     /**
@@ -591,9 +605,8 @@ public class ParkourManager {
         player.getInventory().setItem(slot, item);
     }
 
+    /** Le joueur revoit tous les autres normalement. */
     public void restorePlayerVisibility(Player player) {
-        for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
-            player.showPlayer(plugin, onlinePlayer);
-        }
+        ghosts.release(player, player.getUniqueId());
     }
 }
