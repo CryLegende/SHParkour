@@ -1,5 +1,7 @@
 package org.Cry_Legende.sHParkour.utils;
 
+import java.util.Locale;
+
 public class TimeUtil {
 
     /**
@@ -15,6 +17,6 @@ public class TimeUtil {
         double seconds = millis / 1000.0;
 
         // On formate le double pour avoir exactement 3 décimales
-        return String.format("%.3f", seconds);
+        return String.format(Locale.ROOT, "%.3f", seconds);
     }
 }

@@ -5,6 +5,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.Cry_Legende.sHInventoryPages.api.ISHInventoryPagesAPI;
 import org.Cry_Legende.sHParkour.SHParkour;
+import org.Cry_Legende.sHParkour.objects.ArriveeRecord;
 import org.Cry_Legende.sHParkour.objects.Medal;
 import org.Cry_Legende.sHParkour.objects.MedalEvaluator;
 import org.Cry_Legende.sHParkour.objects.Parkour;
@@ -266,9 +267,7 @@ public class ParkourManager {
             player.sendMessage(plugin.getConfigManager().getMessage("parkour-finish").replace("{parkour}", parkour.getDisplayName()).replace("{time}", formattedTime));
             PlayerDataManager.FinishResult result = plugin.getPlayerDataManager()
                 .recordFinish(player.getUniqueId(), player.getName(), parkour.getInternalName(), time);
-            if (result.newBest()) {
-                player.sendMessage(plugin.getConfigManager().getMessage("new-best-time").replace("{time}", formattedTime));
-            }
+            sendRecordLine(player, parkour, time, result.previousBest());
             // Trace console de chaque arrivée : sert à vérifier après coup un temps suspect.
             plugin.getLogger().info(player.getName() + " a termine '" + parkour.getInternalName() + "' en " + formattedTime + "s"
                 + (result.newBest() ? " (record, ancien : " + TimeUtil.formatTime(result.previousBest()) + ")" : ""));
@@ -355,6 +354,23 @@ public class ParkourManager {
     /** Départ d'un joueur : il n'est plus vu en transparence par personne. */
     public void forgetGhost(Player player) {
         ghosts.quit(player);
+    }
+
+    /**
+     * Une ligne sous l'arrivée : le record battu ou ce qu'il reste pour le battre, puis la médaille la plus facile encore à
+     * prendre. Rien à dire à la première arrivée d'un parcours sans médaille.
+     */
+    private void sendRecordLine(Player player, Parkour parkour, long time, long previousBest) {
+        ConfigManager config = plugin.getConfigManager();
+        PlayerDataManager data = plugin.getPlayerDataManager();
+        UUID uuid = player.getUniqueId();
+        String parkourName = parkour.getInternalName();
+        String line = ArriveeRecord.ligne(time, previousBest, parkour.getMedals(), p -> data.hasClaimedMedal(uuid, parkourName, p),
+            new ArriveeRecord.Textes(config.getMessage("arrivee.record-battu"), config.getMessage("arrivee.record-non-battu"),
+                config.getMessage("arrivee.prochaine-medaille")));
+        if (!line.isEmpty()) {
+            player.sendMessage(line);
+        }
     }
 
     private void handleRewards(Player player, Parkour parkour, boolean isFirstCompletion) {

@@ -75,6 +75,15 @@ Variables des commandes : `{player}`, `{parkour_display_name}`, `{medal}` (nom s
 
 L'**ordre de la liste ne change jamais** : la position d'une médaille l'identifie, et les médailles déjà données sont mémorisées avec les récompenses de checkpoint (index 1000 + position, donc dans `checkpoint-rewards` de `playerdata.yml` ou dans la table `shparkour_checkpoints` en mode réseau, sans nouvelle table). Une médaille de plus s'ajoute à la fin ; les joueurs qui avaient déjà les autres la gagnent à leur prochaine arrivée assez rapide. Une entrée dont `temps-max` n'est pas un nombre supérieur à 0 est ignorée avec un avertissement en console (elle garde sa place dans la liste). `/parkour reload` relit la liste. `/parkour resettime` ne retire pas les médailles déjà données.
 
+## Ligne sous l'arrivée
+
+Sous le message d'arrivée, le joueur lit une seule ligne : « Nouveau record ! 62.310 (1.240 s de mieux) » quand il bat son record, 
+« Votre record est 62.310 (à 0.800 s) » sinon, rien à sa première arrivée. Si le parcours a une médaille que le joueur n'a pas encore 
+(et que cette arrivée n'atteint pas), la même ligne finit par la plus facile : « Médaille d'Or sous 60 s. ». Sur un parcours sans 
+médaille, la première arrivée n'ajoute rien. Les textes sont les clés `arrivee.record-battu`, `arrivee.record-non-battu` et 
+`arrivee.prochaine-medaille` de `messages.yml` (variables `{time}`, `{record}`, `{ecart}`, `{medal}`, `{de}`, `{seuil}`). 
+L'ancien message `new-best-time` n'existe plus.
+
 ## Plusieurs serveurs de jeu
 
 ## Objets reçus pendant un parcours

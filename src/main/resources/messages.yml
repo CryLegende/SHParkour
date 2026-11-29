@@ -3,7 +3,7 @@
 # ======================================================================== #
 #
 # Textes envoyés aux joueurs et aux administrateurs, codes couleur avec '&'. Variables selon le message :
-# {parkour}, {time}, {index}, {player}, {medal}, {name}, {file}, {players}, {parkours}, {checkpoints}, {present}, {read}.
+# {parkour}, {time}, {record}, {ecart}, {seuil}, {de}, {index}, {player}, {medal}, {name}, {file}, {players}, {parkours}, {checkpoints}, {present}, {read}.
 # /parkour reload relit ce fichier ; une clé absente prend le texte du jar.
 # Au premier démarrage de la version 1.1, les textes de l'ancienne section « messages: » de config.yml sont repris ici.
 
@@ -31,7 +31,13 @@ setup:
 parkour-join: "&7&l« &e&lSH &8&l» &7Vous avez commencé le parcours &e{parkour}&7."
 parkour-leave: "&7&l« &e&lSH &8&l» &7Vous avez quitté le parcours &e{parkour}&7."
 parkour-finish: "&7&l« &a&lSH &8&l» &7Félicitations ! Vous avez terminé le parcours &b{parkour} &7en &a{time}&7."
-new-best-time: "&7&l« &a&lSH &8&l» &7Nouveau record personnel ! Votre nouveau meilleur temps est &a{time}&7."
+# Une ligne sous l'arrivée : le record battu ou ce qu'il reste pour le battre (rien à la première arrivée), puis la médaille la
+# plus facile que le joueur n'a pas encore. Variables : {time} temps de l'arrivée, {record} son record, {ecart} écart en secondes,
+# {medal} nom de la médaille avec sa couleur, {de} « de » ou « d' » devant ce nom, {seuil} temps à faire en secondes.
+arrivee:
+  record-battu: "&6&lNouveau record ! &a{time} &8(&a{ecart} s &7de mieux&8)"
+  record-non-battu: "&7Votre record est &a{record} &8(&7à &a{ecart} s&8)"
+  prochaine-medaille: "&7Médaille {de}{medal}&7 sous &a{seuil} s&7."
 checkpoint-reached: "&7&l« &a&lSH &8&l» &7Checkpoint &a#{index} &7atteint !"
 checkpoints-missing: "&7&l« &c&lSH &8&l» &7Vous devez passer &ctous les checkpoints &7avant de finir !"
 time-expired: "&7&l« &c&lSH &8&l» &7Temps écoulé ! Vous avez été retiré du parcours &c{parkour}&7."
