@@ -5,7 +5,7 @@
 # Textes envoyés aux joueurs et aux administrateurs, codes couleur avec '&'. Variables selon le message :
 # {parkour}, {time}, {record}, {ecart}, {seuil}, {de}, {index}, {player}, {medal}, {name}, {file}, {players}, {parkours}, {checkpoints}, {present}, {read}.
 # /parkour reload relit ce fichier ; une clé absente prend le texte du jar.
-# Au premier démarrage de la version 1.1, les textes de l'ancienne section « messages: » de config.yml sont repris ici.
+# Au premier démarrage, les textes d'une section « messages: » de config.yml, si elle existe, sont repris ici.
 
 no-permission: "&7&l« &c&lSH &8&l» &7Vous n'avez pas la permission d'exécuter cette commande."
 player-only: "&7&l« &c&lSH &8&l» &7Cette commande ne peut être exécutée que par un joueur."

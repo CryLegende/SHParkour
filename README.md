@@ -4,7 +4,7 @@
 
 # SHParkour
 
-*Un plugin de parkour avancé avec création de parcours, checkpoints, hologrammes et protections.*
+*Un plugin de parkour avancé avec création de parcours, checkpoints, hologrammes, médailles de temps et protections.*
 
 <img src="https://img.shields.io/badge/Paper-26.3-f2a900?style=for-the-badge" alt="Paper 26.3"> <img src="https://img.shields.io/badge/Java-25-e76f00?style=for-the-badge" alt="Java 25"> <img src="https://img.shields.io/badge/SkyHand-Opale-3aa655?style=for-the-badge" alt="SkyHand Opale">
 
@@ -18,29 +18,10 @@ Un plugin de parkour avancé avec création de parcours, checkpoints, hologramme
 
 Utilisé sur : **Opale**.
 
-Objet `toggle-players` (1.3) : le joueur en parcours voit les autres joueurs en transparence (fantômes, sans armure ni
+Objet `toggle-players` : le joueur en parcours voit les autres joueurs en transparence (fantômes, sans armure ni
 objet en main), et de nouveau normalement au clic suivant. Chez lui seul, par paquets (`managers/GhostView`) : les autres
 joueurs du serveur continuent de le voir, et de voir tout le monde, normalement. L'équipe que TAB donne à chacun est
 notée au passage et rendue à la fin du parcours ou au clic suivant. Le pseudo flottant (UnlimitedNameTags) reste.
-
-## Dépendances
-
-- Obligatoires : `PlaceholderAPI`, `FancyHolograms`, `SHInventoryPages`, `packetevents`
-- Optionnelles : `SHNetwork` (mode réseau)
-
-## Commandes
-
-| Commande | Description | Permission |
-|---|---|---|
-| `/parkour create <nom>` | Crée un parcours. | `shparkour.admin.create` |
-| `/parkour delete <nom>` | Supprime un parcours. | `shparkour.admin.delete` |
-| `/parkour setup <nom> <option>` | `setstart`, `setend`, `addcheckpoint`, `editcheckpoint`, `deletecheckpoint`, `setrespawn`, `setendspawn`, `setname`. | `shparkour.admin.setup` |
-| `/parkour reload` | Recharge `config.yml`, `messages.yml` et les parcours (médailles comprises). Un fichier qui n'est pas du YAML valide n'est pas appliqué : rien n'est rechargé et le fichier est nommé. | `shparkour.admin.reload` |
-| `/parkour resettime <parcours> <pseudo\|uuid>` (`rt`) | Retire le meilleur temps d'un joueur, connecté ou non. Le parcours reste « terminé » : la récompense de première fois n'est pas redonnée. | `shparkour.admin.resettime` |
-| `/parkour top <parcours> [page]` | Classement complet avec la date de chaque record. | `shparkour.admin.top` |
-| `/parkour import` | Mode réseau : copie `playerdata.yml` dans la base, sans rien écraser. | `shparkour.admin.import` |
-
-Alias : `/shpk`. Le pseudo de `resettime` est cherché dans les données du plugin (pas de requête Mojang : le proxy est en online-mode et rendrait l'UUID premium au lieu de l'UUID du réseau).
 
 ## Placeholders
 
@@ -82,13 +63,12 @@ Sous le message d'arrivée, le joueur lit une seule ligne : « Nouveau record ! 
 (et que cette arrivée n'atteint pas), la même ligne finit par la plus facile : « Médaille d'Or sous 60 s. ». Sur un parcours sans 
 médaille, la première arrivée n'ajoute rien. Les textes sont les clés `arrivee.record-battu`, `arrivee.record-non-battu` et 
 `arrivee.prochaine-medaille` de `messages.yml` (variables `{time}`, `{record}`, `{ecart}`, `{medal}`, `{de}`, `{seuil}`). 
-L'ancien message `new-best-time` n'existe plus.
-
-## Plusieurs serveurs de jeu
 
 ## Objets reçus pendant un parcours
 
 L'inventaire du joueur est mis de côté dans `playerstates/` pendant la course. Un objet qui arrive dans l'inventaire de parcours (clé de vote, lot d'un autre plugin, objet ramassé) en est retiré dès qu'il est vu (toutes les 10 ticks), ajouté au fichier d'état et rendu à la fin du parcours, après l'inventaire (fini, quitté, déconnexion, arrêt du serveur). Le joueur est prévenu à l'arrivée et au retour (messages.yml, `objets-recus.*`). Les autres plugins peuvent donc donner leurs récompenses directement. Les objets du parcours portent une marque de données (`shparkour:item`) ; les objets d'interface d'autres plugins listés dans `objets-recus.ignorer` (par défaut la case de pages de SHInventoryPages) restent en place. Une marque de session posée sur le joueur évite de compter deux fois ses objets après un arrêt brutal.
+
+## Plusieurs serveurs de jeu
 
 Les parcours sont dans des mondes qui n'existent que sur un seul serveur (par exemple celui du spawn) : c'est lui qui joue les parcours, et lui seul garde `playerstates/` (inventaire mis de côté pendant la course : une course ne passe jamais d'un serveur à l'autre, la quitter en changeant de serveur la termine sans temps et rend l'inventaire).
 
@@ -99,14 +79,33 @@ Avec **SHNetwork** installé (et `reseau.actif: true`, valeur par défaut), les 
 - chaque arrivée est écrite en base tout de suite, avant que le joueur ne puisse changer de serveur. Le meilleur temps s'écrit en une instruction atomique qui ne garde que le plus petit : deux serveurs ne s'écrasent jamais. Les récompenses de première arrivée et de checkpoint ne sont données qu'une fois ;
 - les classements viennent de la base et sont gardés en mémoire : les placeholders `%shparkour_...%` et `/parkour top` ne touchent jamais la base et montrent les mêmes classements sur tous les serveurs. Ils sont relus après chaque arrivée ou retrait de temps (message du bus SHNetwork aux autres serveurs) et toutes les 15 secondes ;
 - `/parkour resettime` retire le temps en base, quel que soit le serveur où se trouve le joueur, et le fait oublier à celui où il est connecté. Le pseudo est cherché dans la base du réseau. Le parcours reste « terminé » : pas de seconde récompense de première arrivée ;
-- `/parkour import` copie une fois `playerdata.yml` dans la base (rien n'est écrasé : un temps retiré depuis par `resettime` ne revient pas, on peut le relancer). `playerdata.yml` n'est plus ni lu ni écrit en mode réseau ;
-- l'anti-triche (passager, vol, téléportation, effets, commandes) ne change pas : il agit sur le serveur où se joue le parcours.
+- `/parkour import` copie une fois `playerdata.yml` dans la base (rien n'est écrasé : un temps retiré depuis par `resettime` ne revient pas, on peut le relancer). `playerdata.yml` n'est ni lu ni écrit en mode réseau ;
+- l'anti-triche (passager, vol, téléportation, effets, commandes) agit sur le serveur où se joue le parcours.
 
-Sans SHNetwork, ou avec `reseau.actif: false`, ou sans les clés `reseau` dans la configuration, le plugin se comporte comme avant : `playerdata.yml`. Si la base est injoignable au démarrage, il reste en mode local. Les tables se créent toutes seules, ou à la main avec `sql/schema.sql`.
+Sans SHNetwork, ou avec `reseau.actif: false`, ou sans les clés `reseau` dans la configuration, les données restent dans `playerdata.yml`. Si la base est injoignable au démarrage, il reste en mode local. Les tables se créent toutes seules, ou à la main avec `sql/schema.sql`.
 
 ## Protections pendant un parcours
 
 Vol, téléportation, ender pearls, effets (vitesse, saut, lévitation, chute lente) et commandes hors liste blanche sont refusés. Un joueur qui devient **passager** (monture, véhicule, siège posé sur la tête d'un autre joueur...) quitte le parcours : il serait porté par une entité qui, elle, peut voler ou faire des doubles sauts. Chaque arrivée et chaque `resettime` sont écrits dans la console.
+
+## Dépendances
+
+- Obligatoires : `PlaceholderAPI`, `FancyHolograms`, `SHInventoryPages`, `packetevents`
+- Optionnelles : `SHNetwork` (mode réseau)
+
+## Commandes
+
+| Commande | Alias | Description | Permission |
+|---|---|---|---|
+| `/parkour create <nom>` | `/shpk create <nom>` | Crée un parcours. | `shparkour.admin.create` |
+| `/parkour delete <nom>` | `/shpk delete <nom>` | Supprime un parcours. | `shparkour.admin.delete` |
+| `/parkour setup <nom> <option>` | `/shpk setup <nom> <option>` | `setstart`, `setend`, `addcheckpoint`, `editcheckpoint`, `deletecheckpoint`, `setrespawn`, `setendspawn`, `setname`. | `shparkour.admin.setup` |
+| `/parkour reload` | `/shpk reload` | Recharge `config.yml`, `messages.yml` et les parcours (médailles comprises). Un fichier qui n'est pas du YAML valide n'est pas appliqué : rien n'est rechargé et le fichier est nommé. | `shparkour.admin.reload` |
+| `/parkour resettime <parcours> <pseudo\|uuid>` | `/shpk resettime <parcours> <pseudo\|uuid>`, `/parkour rt <parcours> <pseudo\|uuid>` | Retire le meilleur temps d'un joueur, connecté ou non. Le parcours reste « terminé » : la récompense de première fois n'est pas redonnée. | `shparkour.admin.resettime` |
+| `/parkour top <parcours> [page]` | `/shpk top <parcours> [page]` | Classement complet avec la date de chaque record. | `shparkour.admin.top` |
+| `/parkour import` | `/shpk import` | Mode réseau : copie `playerdata.yml` dans la base, sans rien écraser. | `shparkour.admin.import` |
+
+Le pseudo de `resettime` est cherché dans les données du plugin (pas de requête Mojang : le proxy est en online-mode et rendrait l'UUID premium au lieu de l'UUID du réseau).
 
 ## Permissions
 

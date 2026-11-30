@@ -102,7 +102,7 @@ parkour-items:
 # (tables shparkour_players, shparkour_times et shparkour_checkpoints) au lieu de playerdata.yml. Ils sont lus à la
 # connexion du joueur, une fois que l'autre serveur a fini de le sauvegarder, puis chaque arrivée est écrite aussitôt
 # (le meilleur temps ne s'écrit que s'il est plus petit). Les classements viennent de la base, gardés en mémoire pour
-# les placeholders. playerdata.yml n'est plus lu ni écrit : /parkour import le copie une fois dans la base, sans rien
+# les placeholders. playerdata.yml n'est ni lu ni écrit : /parkour import le copie une fois dans la base, sans rien
 # écraser. Sans SHNetwork, rien de ceci n'est utilisé. Demande un redémarrage.
 reseau:
   actif: true
