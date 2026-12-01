@@ -23,6 +23,10 @@ objet en main), et de nouveau normalement au clic suivant. Chez lui seul, par pa
 joueurs du serveur continuent de le voir, et de voir tout le monde, normalement. L'équipe que TAB donne à chacun est
 notée au passage et rendue à la fin du parcours ou au clic suivant. Le pseudo flottant (UnlimitedNameTags) reste.
 
+Un clic droit sur une tête posée (`PLAYER_HEAD`, `PLAYER_WALL_HEAD`) ne lance jamais l'action de l'objet tenu (dernier
+checkpoint, recommencer, quitter, toggle-players) : le clic est laissé au plugin qui possède la tête, par exemple les
+maisons de pain d'épice de SHCollectibles ramassées pendant un parcours.
+
 ## Placeholders
 
 | Placeholder | Valeur |

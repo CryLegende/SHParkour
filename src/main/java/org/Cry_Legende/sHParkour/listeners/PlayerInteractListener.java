@@ -37,6 +37,14 @@ public class PlayerInteractListener implements Listener {
             return;
         }
 
+        // Clic droit sur une tête : laissé au plugin qui la possède (SHCollectibles...), sans action de parcours
+        if (event.getAction() == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock() != null) {
+            Material clique = event.getClickedBlock().getType();
+            if (clique == Material.PLAYER_HEAD || clique == Material.PLAYER_WALL_HEAD) {
+                return;
+            }
+        }
+
         ItemStack item = event.getItem();
         if (item == null || !item.hasItemMeta()) {
             return;
