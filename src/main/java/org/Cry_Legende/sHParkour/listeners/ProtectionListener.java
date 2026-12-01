@@ -15,6 +15,8 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
 import org.bukkit.potion.PotionEffectType;
 
+import java.util.List;
+
 public class ProtectionListener implements Listener {
 
     private final SHParkour plugin;
@@ -107,14 +109,18 @@ public class ProtectionListener implements Listener {
     public void onMoveCheckEffects(org.bukkit.event.player.PlayerMoveEvent event) {
         Player player = event.getPlayer();
         if (parkourManager.isInParkour(player)) {
-            if (player.hasPotionEffect(PotionEffectType.SPEED) ||
-                player.hasPotionEffect(PotionEffectType.JUMP_BOOST) ||
-                player.hasPotionEffect(PotionEffectType.LEVITATION) ||
-                player.hasPotionEffect(PotionEffectType.SLOW_FALLING)) {
-                player.removePotionEffect(PotionEffectType.SPEED);
-                player.removePotionEffect(PotionEffectType.JUMP_BOOST);
-                player.removePotionEffect(PotionEffectType.LEVITATION);
-                player.removePotionEffect(PotionEffectType.SLOW_FALLING);
+            List<PotionEffectType> forbidden = plugin.getConfigManager().getForbiddenEffects();
+            boolean found = false;
+            for (PotionEffectType type : forbidden) {
+                if (player.hasPotionEffect(type)) {
+                    found = true;
+                    break;
+                }
+            }
+            if (found) {
+                for (PotionEffectType type : forbidden) {
+                    player.removePotionEffect(type);
+                }
                 player.sendMessage(plugin.getConfigManager().getMessage("protection.effects-denied"));
             }
         }

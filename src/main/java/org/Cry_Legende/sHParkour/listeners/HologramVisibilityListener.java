@@ -55,8 +55,9 @@ public class HologramVisibilityListener implements Listener {
         // On ne vérifie que pour les hologrammes dans le même monde que le joueur.
         if (!holoPoint.getWorld().equals(playerLoc.getWorld())) return;
 
-        // Le joueur doit être à moins de 50 blocs pour déclencher la création.
-        if (holoPoint.distanceSquared(playerLoc) > 50 * 50) return;
+        // Le joueur doit être à moins de hologrammes.distance-apparition blocs pour déclencher la création.
+        double distance = plugin.getConfigManager().getMainConfig().getDouble("hologrammes.distance-apparition", 50);
+        if (holoPoint.distanceSquared(playerLoc) > distance * distance) return;
 
         String holoName = "shparkour_" + parkour.getInternalName() + "_" + type;
 

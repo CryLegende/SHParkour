@@ -1,12 +1,16 @@
 package org.Cry_Legende.sHParkour.managers;
 
+import org.Cry_Legende.sHParkour.FichierConfig;
+import org.Cry_Legende.sHParkour.NomsJeu;
 import org.Cry_Legende.sHParkour.SHParkour;
 import org.Cry_Legende.sHParkour.utils.ParkourItems;
 import org.bukkit.ChatColor;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.potion.PotionEffectType;
 
 import java.io.File;
 import java.io.IOException;
@@ -14,6 +18,8 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -25,16 +31,16 @@ public class ConfigManager {
     private FileConfiguration mainConfig;
     private FileConfiguration messages;
     private File parkoursFolder;
+    private List<PotionEffectType> forbiddenEffects = List.of();
 
     public ConfigManager(SHParkour plugin) {
         this.plugin = plugin;
     }
 
     public void loadConfigs() {
-        plugin.saveDefaultConfig();
-        mainConfig = plugin.getConfig();
-        messages = loadMessages(false);
-        ParkourItems.ignore(mainConfig.getStringList("objets-recus.ignorer"), plugin.getLogger());
+        mainConfig = loadOrDefaults("config.yml");
+        messages = loadMessages();
+        applyConfig();
 
         parkoursFolder = new File(plugin.getDataFolder(), "parkours");
         if (!parkoursFolder.exists()) {
@@ -48,45 +54,73 @@ public class ConfigManager {
      * ou null si tout est relu.
      */
     public String reloadConfigs() {
-        File configFile = new File(plugin.getDataFolder(), "config.yml");
-        File messagesFile = new File(plugin.getDataFolder(), "messages.yml");
-        for (File file : new File[]{configFile, messagesFile}) {
-            if (!file.exists()) continue;
-            try {
-                new YamlConfiguration().load(file);
-            } catch (IOException | org.bukkit.configuration.InvalidConfigurationException e) {
-                plugin.getLogger().log(Level.SEVERE, file.getName() + " n'est pas un YAML valide, rechargement annulé : " + e.getMessage());
-                return file.getName();
-            }
+        YamlConfiguration newConfig;
+        YamlConfiguration newMessages;
+        try {
+            newConfig = FichierConfig.charger(plugin, "config.yml");
+        } catch (IOException | InvalidConfigurationException e) {
+            plugin.getLogger().log(Level.SEVERE, "config.yml n'est pas un YAML valide, rechargement annulé : " + e.getMessage());
+            return "config.yml";
         }
-        plugin.reloadConfig();
-        mainConfig = plugin.getConfig();
-        messages = loadMessages(true);
-        ParkourItems.ignore(mainConfig.getStringList("objets-recus.ignorer"), plugin.getLogger());
+        try {
+            newMessages = FichierConfig.charger(plugin, "messages.yml");
+        } catch (IOException | InvalidConfigurationException e) {
+            plugin.getLogger().log(Level.SEVERE, "messages.yml n'est pas un YAML valide, rechargement annulé : " + e.getMessage());
+            return "messages.yml";
+        }
+        mainConfig = newConfig;
+        messages = newMessages;
+        applyConfig();
         plugin.getParkourManager().reloadParkours();
         return null;
     }
 
-    /**
-     * messages.yml du serveur, avec celui du jar en valeurs par défaut : un message ajouté dans une nouvelle version
-     * s'affiche même si le fichier du serveur ne l'a pas. Au premier démarrage le fichier est créé à partir du jar, et les
-     * textes de la section « messages: » d'un config.yml d'avant la version 1.1 y sont repris.
-     */
-    private FileConfiguration loadMessages(boolean reloading) {
-        File file = new File(plugin.getDataFolder(), "messages.yml");
-        if (!file.exists() && !reloading) {
-            createMessagesFile(file);
-        }
-        YamlConfiguration loaded = YamlConfiguration.loadConfiguration(file);
-        InputStream defaults = plugin.getResource("messages.yml");
-        if (defaults != null) {
-            try (InputStreamReader reader = new InputStreamReader(defaults, StandardCharsets.UTF_8)) {
-                loaded.setDefaults(YamlConfiguration.loadConfiguration(reader));
-            } catch (IOException e) {
-                plugin.getLogger().log(Level.WARNING, "messages.yml du jar illisible", e);
+    /** Ce qui se calcule une fois par lecture de config.yml. */
+    private void applyConfig() {
+        ParkourItems.ignore(mainConfig.getStringList("objets-recus.ignorer"), plugin.getLogger());
+        List<PotionEffectType> effects = new ArrayList<>();
+        for (String name : mainConfig.getStringList("effets-interdits")) {
+            PotionEffectType type = NomsJeu.effet(name, plugin.getLogger(), "config.yml, effets-interdits");
+            if (type != null && !effects.contains(type)) {
+                effects.add(type);
             }
         }
-        return loaded;
+        forbiddenEffects = List.copyOf(effects);
+    }
+
+    /**
+     * Fichier du dossier du plugin, complété des options nouvelles du jar. Illisible au démarrage : les valeurs du jar
+     * s'appliquent et l'erreur est écrite dans la console.
+     */
+    private YamlConfiguration loadOrDefaults(String name) {
+        try {
+            return FichierConfig.charger(plugin, name);
+        } catch (IOException | InvalidConfigurationException e) {
+            plugin.getLogger().log(Level.SEVERE, name + " illisible, valeurs du jar utilisées : " + e.getMessage());
+            YamlConfiguration empty = new YamlConfiguration();
+            InputStream defaults = plugin.getResource(name);
+            if (defaults != null) {
+                try (InputStreamReader reader = new InputStreamReader(defaults, StandardCharsets.UTF_8)) {
+                    empty.setDefaults(YamlConfiguration.loadConfiguration(reader));
+                } catch (IOException ex) {
+                    plugin.getLogger().log(Level.WARNING, name + " du jar illisible", ex);
+                }
+            }
+            return empty;
+        }
+    }
+
+    /**
+     * messages.yml du serveur, complété des messages nouveaux du jar (et avec celui du jar en valeurs par défaut). Au
+     * premier démarrage le fichier est créé à partir du jar, et les textes d'une section « messages: » de config.yml y
+     * sont repris.
+     */
+    private FileConfiguration loadMessages() {
+        File file = new File(plugin.getDataFolder(), "messages.yml");
+        if (!file.exists()) {
+            createMessagesFile(file);
+        }
+        return loadOrDefaults("messages.yml");
     }
 
     private void createMessagesFile(File file) {
@@ -119,7 +153,10 @@ public class ConfigManager {
         if (message == null) {
             message = "&cMessage non trouve: " + path;
         }
-        String prefix = mainConfig.getString("prefix", "");
+        String prefix = mainConfig.getString("prefix");
+        if (prefix == null) {
+            prefix = "";
+        }
         return ChatColor.translateAlternateColorCodes('&', prefix + message);
     }
 
@@ -133,6 +170,28 @@ public class ConfigManager {
             parkourCommand.getAliases().forEach(alias -> commands.add(alias.toLowerCase(Locale.ROOT)));
         }
         return commands;
+    }
+
+    /** Effets de potion retirés à un joueur en parcours (config.yml effets-interdits). */
+    public List<PotionEffectType> getForbiddenEffects() {
+        return forbiddenEffects;
+    }
+
+    /** Texte de messages.yml sans préfixe, codes couleur traduits, "" s'il manque : mots insérés dans d'autres textes. */
+    public String getText(String path) {
+        String text = messages.getString(path);
+        return text == null ? "" : ChatColor.translateAlternateColorCodes('&', text);
+    }
+
+    /** Format des dates de /parkour top (messages.yml top.date-format), celui du jar si le motif est invalide. */
+    public DateTimeFormatter getTopDateFormat() {
+        String pattern = messages.getString("top.date-format");
+        try {
+            return DateTimeFormatter.ofPattern(pattern == null ? "dd/MM/yyyy HH:mm" : pattern).withZone(ZoneId.systemDefault());
+        } catch (IllegalArgumentException e) {
+            plugin.getLogger().warning("messages.yml, top.date-format : motif de date invalide « " + pattern + " », dd/MM/yyyy HH:mm utilisé.");
+            return DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.systemDefault());
+        }
     }
 
     public String getActionbarFormat() {

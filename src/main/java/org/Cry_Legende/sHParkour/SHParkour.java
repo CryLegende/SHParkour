@@ -101,7 +101,10 @@ public final class SHParkour extends JavaPlugin {
         new ParkourExpansion(this).register();
         blockManager.startIntegrityCheck();
         // Sauvegarde périodique : sans elle, un arrêt brutal perdait les records faits depuis la dernière déconnexion.
-        getServer().getScheduler().runTaskTimer(this, playerDataManager::savePlayerDataAsync, 6000L, 6000L);
+        long saveTicks = configManager.getMainConfig().getLong("sauvegarde-minutes", 5) * 60L * 20L;
+        if (saveTicks > 0) {
+            getServer().getScheduler().runTaskTimer(this, playerDataManager::savePlayerDataAsync, saveTicks, saveTicks);
+        }
 
     }
 

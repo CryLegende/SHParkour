@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHParkour.listeners;
 
+import org.Cry_Legende.sHParkour.NomsJeu;
 import org.Cry_Legende.sHParkour.SHParkour;
 import org.Cry_Legende.sHParkour.managers.ParkourManager;
 import org.Cry_Legende.sHParkour.objects.ParkourSession;
@@ -78,16 +79,22 @@ public class PlayerInteractListener implements Listener {
         boolean newVisibility = !session.arePlayersVisible();
         session.setPlayersVisible(newVisibility);
 
-        ItemStack visibilityItem = player.getInventory().getItem(plugin.getConfigManager().getMainConfig().getInt("parkour-items.toggle-players.slot"));
+        int slot = plugin.getConfigManager().getMainConfig().getInt("parkour-items.toggle-players.slot");
+        ItemStack visibilityItem = player.getInventory().getItem(slot);
         if (visibilityItem == null) return;
 
         // Les autres joueurs passent en transparence chez lui seul (plus cachés : on voit encore où ils sont)
+        FileConfiguration config = plugin.getConfigManager().getMainConfig();
         if (newVisibility) {
             parkourManager.restorePlayerVisibility(player);
-            visibilityItem.setType(Material.LIME_DYE);
+            Material material = NomsJeu.materiau(config.getString("parkour-items.toggle-players.material", "LIME_DYE"),
+                plugin.getLogger(), "config.yml, parkour-items.toggle-players.material");
+            player.getInventory().setItem(slot, visibilityItem.withType(material != null ? material : Material.LIME_DYE));
         } else {
             parkourManager.showPlayersAsGhosts(player);
-            visibilityItem.setType(Material.GRAY_DYE);
+            Material material = NomsJeu.materiau(config.getString("parkour-items.toggle-players.material-transparent", "GRAY_DYE"),
+                plugin.getLogger(), "config.yml, parkour-items.toggle-players.material-transparent");
+            player.getInventory().setItem(slot, visibilityItem.withType(material != null ? material : Material.GRAY_DYE));
         }
     }
 }

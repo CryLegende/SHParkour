@@ -32,7 +32,6 @@ import java.util.regex.Pattern;
  */
 public class ParkourExpansion extends PlaceholderExpansion {
 
-    private static final String NONE = "N/A";
     private static final Pattern TOP = Pattern.compile("^(.+)_top_(\\d+)_(name|time|ms)$");
     private static final Pattern PERSONAL = Pattern.compile("^(.+)_(time_formatted|time_ms|rank|medals|medal)$");
 
@@ -54,7 +53,7 @@ public class ParkourExpansion extends PlaceholderExpansion {
 
     @Override
     public @NotNull String getVersion() {
-        return plugin.getDescription().getVersion();
+        return plugin.getPluginMeta().getVersion();
     }
 
     @Override
@@ -67,26 +66,27 @@ public class ParkourExpansion extends PlaceholderExpansion {
         String request = params.toLowerCase(Locale.ROOT);
         PlayerDataManager data = plugin.getPlayerDataManager();
 
+        String none = plugin.getConfigManager().getText("placeholders.aucun");
         Matcher top = TOP.matcher(request);
         if (top.matches()) {
-            return topValue(data, top.group(1), top.group(2), top.group(3));
+            return topValue(data, top.group(1), top.group(2), top.group(3), none);
         }
 
         Matcher personal = PERSONAL.matcher(request);
         if (personal.matches()) {
             if (player == null) {
-                return NONE;
+                return none;
             }
             String parkour = personal.group(1);
             long time = data.getBestTime(player.getUniqueId(), parkour);
             return switch (personal.group(2)) {
-                case "time_formatted" -> TimeUtil.formatTime(time);
-                case "time_ms" -> time != -1 ? String.valueOf(time) : NONE;
+                case "time_formatted" -> time < 0 ? none : TimeUtil.formatTime(time);
+                case "time_ms" -> time != -1 ? String.valueOf(time) : none;
                 case "medals" -> String.valueOf(medalCount(data, player, parkour));
-                case "medal" -> bestMedal(data, player, parkour);
+                case "medal" -> bestMedal(data, player, parkour, none);
                 default -> {
                     Integer rank = data.getLeaderboard(parkour).ranks().get(player.getUniqueId());
-                    yield rank != null ? String.valueOf(rank) : NONE;
+                    yield rank != null ? String.valueOf(rank) : none;
                 }
             };
         }
@@ -102,31 +102,31 @@ public class ParkourExpansion extends PlaceholderExpansion {
         return MedalEvaluator.count(parkour.getMedals(), position -> data.hasClaimedMedal(player.getUniqueId(), parkourName, position));
     }
 
-    private String bestMedal(PlayerDataManager data, OfflinePlayer player, String parkourName) {
+    private String bestMedal(PlayerDataManager data, OfflinePlayer player, String parkourName, String none) {
         Parkour parkour = plugin.getParkourManager().getParkour(parkourName);
         if (parkour == null) {
-            return NONE;
+            return none;
         }
         Medal best = MedalEvaluator.best(parkour.getMedals(), position -> data.hasClaimedMedal(player.getUniqueId(), parkourName, position));
-        return best == null ? NONE : ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', best.name()));
+        return best == null ? none : ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', best.name()));
     }
 
-    private String topValue(PlayerDataManager data, String parkour, String rankText, String type) {
+    private String topValue(PlayerDataManager data, String parkour, String rankText, String type, String none) {
         int rank;
         try {
             rank = Integer.parseInt(rankText);
         } catch (NumberFormatException e) {
-            return NONE;
+            return none;
         }
         List<PlayerDataManager.Entry> entries = data.getLeaderboard(parkour).entries();
         if (rank < 1 || rank > entries.size()) {
-            return NONE;
+            return none;
         }
         PlayerDataManager.Entry entry = entries.get(rank - 1);
         return switch (type) {
             case "name" -> {
                 String name = data.getName(entry.uuid());
-                yield name != null ? name : "Inconnu";
+                yield name != null ? name : plugin.getConfigManager().getText("placeholders.inconnu");
             }
             case "time" -> TimeUtil.formatTime(entry.time());
             default -> String.valueOf(entry.time());

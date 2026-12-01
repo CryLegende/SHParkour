@@ -19,6 +19,7 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerTe
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.util.TriState;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.potion.PotionEffectType;
@@ -28,10 +29,10 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Logger;
 
 /**
  * Joueurs vus en transparence par un joueur précis, et par lui seul : chez ce joueur (le « spectateur »), les autres
@@ -51,12 +52,17 @@ public final class GhostView {
     private static final byte INVISIBLE = 0x20;
     private static final EquipmentSlot[] SLOTS = {EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND, EquipmentSlot.BOOTS,
             EquipmentSlot.LEGGINGS, EquipmentSlot.CHEST_PLATE, EquipmentSlot.HELMET};
+    /** Paquet d'équipe sans informations (ajout ou retrait de membres, suppression). */
+    private static final WrapperPlayServerTeams.ScoreBoardTeamInfo NO_INFO = null;
 
     private final String team;
     private final Map<UUID, Viewer> viewers = new ConcurrentHashMap<>();
     /** Équipe de chaque pseudo d'après les paquets envoyés (celle de TAB en général) : rendue à la fin. */
     private final Map<String, String> teamOf = new ConcurrentHashMap<>();
     private PacketListenerCommon listener;
+    private final Logger log;
+    /** PacketEvents ne répond plus (version incompatible) : les joueurs transparents sont coupés, le parcours continue. */
+    private volatile boolean off;
 
     /** Ce qu'un spectateur voit en fantômes. */
     private static final class Viewer {
@@ -71,22 +77,49 @@ public final class GhostView {
         }
     }
 
-    public GhostView(String team) {
+    public GhostView(String team, Logger log) {
         this.team = team;
+        this.log = log;
+    }
+
+    /**
+     * Coupe les joueurs transparents à la première erreur de PacketEvents (mise à jour de Minecraft ou de PacketEvents) :
+     * un message dans la console, et tout le reste du parcours (inventaire, temps, objets) continue de marcher.
+     */
+    private void couper(Throwable e) {
+        if (!off) {
+            off = true;
+            log.warning("Joueurs transparents (objet toggle-players) désactivés, PacketEvents ne répond pas : " + e);
+        }
+        viewers.clear();
     }
 
     public void start() {
-        if (listener == null) {
-            listener = PacketEvents.getAPI().getEventManager().registerListener(new Filter());
+        if (off) {
+            return;
+        }
+        try {
+            if (listener == null) {
+                listener = PacketEvents.getAPI().getEventManager().registerListener(new Filter());
+            }
+        } catch (Throwable e) {
+            couper(e);
         }
     }
 
     /** Tout le monde se revoit, puis l'écoute des paquets s'arrête. Fil principal. */
     public void stop() {
-        clear();
-        if (listener != null) {
-            PacketEvents.getAPI().getEventManager().unregisterListener(listener);
-            listener = null;
+        if (off) {
+            return;
+        }
+        try {
+            clear();
+            if (listener != null) {
+                PacketEvents.getAPI().getEventManager().unregisterListener(listener);
+                listener = null;
+            }
+        } catch (Throwable e) {
+            couper(e);
         }
     }
 
@@ -106,6 +139,17 @@ public final class GhostView {
 
     /** Le spectateur voit ces joueurs en fantômes, en un seul paquet d'équipe. Fil principal. */
     public void addAll(Player viewer, Collection<? extends Player> targets) {
+        if (off) {
+            return;
+        }
+        try {
+            ajouter(viewer, targets);
+        } catch (Throwable e) {
+            couper(e);
+        }
+    }
+
+    private void ajouter(Player viewer, Collection<? extends Player> targets) {
         if (!viewer.isOnline()) {
             return;
         }
@@ -133,7 +177,7 @@ public final class GhostView {
         if (create) {
             send(viewer, new WrapperPlayServerTeams(team, WrapperPlayServerTeams.TeamMode.CREATE, info(), names));
         } else if (!names.isEmpty()) {
-            send(viewer, new WrapperPlayServerTeams(team, WrapperPlayServerTeams.TeamMode.ADD_ENTITIES, Optional.empty(), names));
+            send(viewer, new WrapperPlayServerTeams(team, WrapperPlayServerTeams.TeamMode.ADD_ENTITIES, NO_INFO, names));
         }
         List<Equipment> empty = new ArrayList<>(SLOTS.length);
         for (EquipmentSlot slot : SLOTS) {
@@ -164,11 +208,11 @@ public final class GhostView {
         }
         if (state.ghosts.isEmpty()) {
             // L'équipe disparaît chez lui : chacun retrouve celle qu'il avait
-            send(viewer, new WrapperPlayServerTeams(team, WrapperPlayServerTeams.TeamMode.REMOVE, Optional.empty(), List.of()));
+            send(viewer, new WrapperPlayServerTeams(team, WrapperPlayServerTeams.TeamMode.REMOVE, NO_INFO, List.of()));
             giveBack(viewer, List.copyOf(state.teamed));
             state.teamed.clear();
         } else if (state.teamed.remove(name)) {
-            send(viewer, new WrapperPlayServerTeams(team, WrapperPlayServerTeams.TeamMode.REMOVE_ENTITIES, Optional.empty(), name));
+            send(viewer, new WrapperPlayServerTeams(team, WrapperPlayServerTeams.TeamMode.REMOVE_ENTITIES, NO_INFO, name));
             giveBack(viewer, List.of(name));
         }
         if (ghost != null && ghost.isOnline() && ghost.getEntityId() == ghostId) {
@@ -179,11 +223,22 @@ public final class GhostView {
 
     /** Le spectateur revoit tout le monde normalement, en un seul paquet d'équipe. Fil principal. */
     public void release(Player viewer, UUID viewerId) {
+        if (off) {
+            return;
+        }
+        try {
+            rendre(viewer, viewerId);
+        } catch (Throwable e) {
+            couper(e);
+        }
+    }
+
+    private void rendre(Player viewer, UUID viewerId) {
         Viewer state = viewers.remove(viewerId);
         if (state == null || viewer == null || !viewer.isOnline()) {
             return;
         }
-        send(viewer, new WrapperPlayServerTeams(team, WrapperPlayServerTeams.TeamMode.REMOVE, Optional.empty(), List.of()));
+        send(viewer, new WrapperPlayServerTeams(team, WrapperPlayServerTeams.TeamMode.REMOVE, NO_INFO, List.of()));
         giveBack(viewer, List.copyOf(state.teamed));
         state.teamed.clear();
         Map<Integer, Player> online = new HashMap<>();
@@ -214,13 +269,24 @@ public final class GhostView {
     public void clear() {
         for (UUID viewerId : viewers()) {
             Player viewer = org.bukkit.Bukkit.getPlayer(viewerId);
-            release(viewer, viewerId);
+            rendre(viewer, viewerId);
         }
         viewers.clear();
     }
 
     /** Départ d'un joueur : il n'est plus spectateur, ni fantôme chez personne. Fil principal. */
     public void quit(Player player) {
+        if (off) {
+            return;
+        }
+        try {
+            partir(player);
+        } catch (Throwable e) {
+            couper(e);
+        }
+    }
+
+    private void partir(Player player) {
         Viewer own = viewers.remove(player.getUniqueId());
         if (own != null) {
             own.ghosts.clear();
@@ -244,7 +310,7 @@ public final class GhostView {
         }
         for (Map.Entry<String, List<String>> entry : byTeam.entrySet()) {
             send(viewer, new WrapperPlayServerTeams(entry.getKey(), WrapperPlayServerTeams.TeamMode.ADD_ENTITIES,
-                    Optional.empty(), entry.getValue()));
+                    NO_INFO, entry.getValue()));
         }
     }
 
@@ -257,7 +323,7 @@ public final class GhostView {
     /** Drapeaux de l'entité tels que le serveur les envoie (feu, accroupi, sprint, nage, invisible, contour, élytres). */
     private static byte flags(Player player) {
         int flags = 0;
-        if (player.getFireTicks() > 0 || player.isVisualFire()) {
+        if (player.getFireTicks() > 0 || player.getVisualFire() == TriState.TRUE) {
             flags |= 0x01;
         }
         if (player.isSneaking()) {

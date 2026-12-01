@@ -17,9 +17,6 @@ import java.util.logging.Level;
 
 public class HologramManager {
 
-    /** Rafraîchissement des hologrammes qui affichent des placeholders. */
-    private static final int PLACEHOLDER_REFRESH_MS = 10_000;
-
     private final SHParkour plugin;
     private final de.oliver.fancyholograms.api.HologramManager hologramManagerAPI;
 
@@ -114,7 +111,8 @@ public class HologramManager {
         data.setText(processedLines);
         // Sans intervalle, FancyHolograms ne recalcule jamais les placeholders (meilleur temps, classement).
         if (processedLines.stream().anyMatch(line -> line.indexOf('%') >= 0)) {
-            data.setTextUpdateInterval(PLACEHOLDER_REFRESH_MS);
+            data.setTextUpdateInterval(Math.max(1, plugin.getConfigManager().getMainConfig()
+                .getInt("hologrammes.rafraichissement-ms", 10_000)));
         }
         data.setPersistent(true);
 

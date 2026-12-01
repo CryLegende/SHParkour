@@ -4,6 +4,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.Cry_Legende.sHInventoryPages.api.ISHInventoryPagesAPI;
+import org.Cry_Legende.sHParkour.NomsJeu;
 import org.Cry_Legende.sHParkour.SHParkour;
 import org.Cry_Legende.sHParkour.objects.ArriveeRecord;
 import org.Cry_Legende.sHParkour.objects.Medal;
@@ -66,11 +67,12 @@ public class ParkourManager {
     private final ISHInventoryPagesAPI shInventoryPagesAPI;
     private final String INVENTORY_BLOCK_ID = "shparkour_in_parkour";
     /** Joueurs vus en transparence par ceux qui l'ont choisi pendant leur parcours (objet toggle-players). */
-    private final GhostView ghosts = new GhostView("shpk_fantomes");
+    private final GhostView ghosts;
 
     public ParkourManager(SHParkour plugin, @Nullable ISHInventoryPagesAPI shInventoryPagesAPI) {
         this.plugin = plugin;
         this.shInventoryPagesAPI = shInventoryPagesAPI;
+        this.ghosts = new GhostView("shpk_fantomes", plugin.getLogger());
         startActionbarTask();
         startHeldTask();
         ghosts.start();
@@ -603,7 +605,8 @@ public class ParkourManager {
         String basePath = "parkour-items." + itemName;
         FileConfiguration config = plugin.getConfigManager().getMainConfig();
         int slot = config.getInt(basePath + ".slot");
-        Material material = Material.getMaterial(config.getString(basePath + ".material", "STONE"));
+        Material material = NomsJeu.materiau(config.getString(basePath + ".material", "STONE"), plugin.getLogger(),
+            "config.yml, " + basePath + ".material");
         String name = config.getString(basePath + ".name", "&cNom d'item non trouvé");
         List<String> lore = config.getStringList(basePath + ".lore");
         ItemStack item = new ItemStack(material != null ? material : Material.STONE);

@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHParkour.objects;
 
+import org.Cry_Legende.sHParkour.NomsJeu;
 import org.Cry_Legende.sHParkour.SHParkour;
 import org.Cry_Legende.sHParkour.utils.LocationUtil;
 import org.bukkit.Location;
@@ -86,7 +87,7 @@ public class Parkour {
     }
 
     private Material getMaterialFromString(String materialName, String defaultMaterial) {
-        Material mat = Material.getMaterial(materialName.toUpperCase());
+        Material mat = NomsJeu.materiau(materialName, null, null);
         if (mat == null || !mat.name().endsWith("_PRESSURE_PLATE")) {
             plugin.getLogger().warning("Matériau invalide ou n'est pas une plaque de pression '" + materialName + "' pour le parcours " + internalName + ". Utilisation du défaut.");
             return Material.getMaterial(defaultMaterial);

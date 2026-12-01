@@ -3,7 +3,8 @@
 # ======================================================================== #
 #
 # Textes envoyés aux joueurs et aux administrateurs, codes couleur avec '&'. Variables selon le message :
-# {parkour}, {time}, {record}, {ecart}, {seuil}, {de}, {index}, {player}, {medal}, {name}, {file}, {players}, {parkours}, {checkpoints}, {present}, {read}.
+# {parkour}, {time}, {record}, {ecart}, {seuil}, {de}, {index}, {player}, {medal}, {name}, {file}, {players}, {parkours}, {checkpoints}, {present}, {read},
+# {subs}, {worlds}, {count}, {page}, {pages}, {rank}, {date}.
 # /parkour reload relit ce fichier ; une clé absente prend le texte du jar.
 # Au premier démarrage, les textes d'une section « messages: » de config.yml, si elle existe, sont repris ici.
 
@@ -18,6 +19,30 @@ reset-time-success: "&7&l« &a&lSH &8&l» &7Le temps du joueur &a{player} &7sur 
 reset-time-no-time: "&7&l« &c&lSH &8&l» &7Le joueur &c{player} &7n'a pas de temps enregistré sur le parcours &b{parkour}&7."
 player-not-found-for-reset: "&7&l« &c&lSH &8&l» &7Le joueur &c{player} &7n'a pas été trouvé ou n'a jamais joué sur le serveur."
 
+# Aide de /parkour. {subs} : sous-commandes que l'expéditeur peut utiliser.
+usage: "&b/parkour <{subs}>"
+usage-create: "&cUsage: /parkour create <nom>"
+usage-delete: "&cUsage: /parkour delete <nom>"
+usage-setup: "&cUsage: /parkour setup <nom> <option> [valeur]"
+usage-resettime: "&cUsage: /parkour resettime <nom_parcours> <nom_joueur>"
+usage-top: "&cUsage: /parkour top <nom_parcours> [page]"
+
+# /parkour top. {parkour} nom du parcours, {page} {pages} page affichée et nombre de pages, {count} nombre de joueurs.
+# Une ligne par joueur : {rank} place, {time} temps en secondes, {player} pseudo, {date} le texte « date » (vide sans date).
+top:
+  empty: "&7Aucun temps enregistré sur le parcours &e{parkour}&7."
+  page-invalid: "&cLa page doit être un nombre entier."
+  header: "&6&lClassement {parkour} &7(page {page}/{pages}, {count} joueurs)"
+  line: "&7#{rank} &f{time}s &7- &e{player}{date}"
+  date: " &8({date})"
+  # Format de la date du temps (motif Java : dd jour, MM mois, yyyy année, HH heure, mm minutes)
+  date-format: "dd/MM/yyyy HH:mm"
+
+# Textes rendus par les placeholders %shparkour_...% : pas de temps, de place ou de médaille, puis pseudo inconnu
+placeholders:
+  aucun: "N/A"
+  inconnu: "Inconnu"
+
 # Messages de setup
 setup:
   set-start: "&7&l« &a&lSH &8&l» &7Le spawn du parcours '&a{parkour}&7' a été défini à votre position."
@@ -26,6 +51,18 @@ setup:
   set-respawn: "&7&l« &a&lSH &8&l» &7Le point de respawn (en cas de chute) a été défini."
   set-endspawn: "&7&l« &a&lSH &8&l» &7Le point de téléportation de fin a été défini."
   set-displayname: "&7&l« &a&lSH &8&l» &7Le nom d'affichage du parcours a été changé pour '&a{name}&7'."
+  edit-checkpoint: "&aCheckpoint #{index} mis à jour pour le parcours '{parkour}'."
+  delete-checkpoint: "&aCheckpoint #{index} supprimé du parcours '{parkour}'."
+  # {worlds} : mondes pas encore chargés
+  pending-world: "&cLe parcours '{parkour}' attend le chargement du monde {worlds}."
+  usage-editcheckpoint: "&cUsage: /parkour setup {parkour} editcheckpoint <index>"
+  usage-deletecheckpoint: "&cUsage: /parkour setup {parkour} deletecheckpoint <index>"
+  usage-setname: "&cUsage: /parkour setup {parkour} setname <nouveau nom>"
+  # {count} : nombre de checkpoints du parcours
+  checkpoint-not-found: "&cCheckpoint introuvable. Index valide: 1 à {count}."
+  index-not-number: "&cL'index du checkpoint doit être un nombre entier."
+  index-min: "&cL'index du checkpoint doit commencer à 1."
+  unknown-option: "&cOption inconnue. Options: setstart, setend, addcheckpoint, editcheckpoint, deletecheckpoint, setrespawn, setendspawn, setname."
 
 # Messages en jeu (ces messages sont souvent affichés directement au joueur, sans le préfixe lourd)
 parkour-join: "&7&l« &e&lSH &8&l» &7Vous avez commencé le parcours &e{parkour}&7."

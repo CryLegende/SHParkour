@@ -45,6 +45,22 @@ fall-protection:
   # avant d'être téléporté. Mettre à 0 pour désactiver.
   max-fall-distance: 15.0
 
+# Effets de potion retirés à un joueur en parcours (message protection.effects-denied). Noms du jeu (speed, jump_boost...).
+effets-interdits:
+  - "speed"
+  - "jump_boost"
+  - "levitation"
+  - "slow_falling"
+
+# Sauvegarde de playerdata.yml pendant que le serveur tourne, toutes les X minutes. 0 = seulement aux départs et à l'arrêt.
+sauvegarde-minutes: 5
+
+hologrammes:
+  # Distance, en blocs, à laquelle un joueur fait apparaître les hologrammes d'un parcours
+  distance-apparition: 50
+  # Mise à jour des hologrammes qui affichent des placeholders (meilleur temps, classement), en millisecondes
+  rafraichissement-ms: 10000
+
 # Objets reçus pendant un parcours (clé de vote, lot d'un autre plugin, objet ramassé) : retirés de l'inventaire de
 # parcours dès leur arrivée (moins d'une demi-seconde), gardés dans playerstates/ et rendus à la fin du parcours, après
 # l'inventaire (messages objets-recus.*). Les autres plugins peuvent donc donner leurs récompenses directement.
@@ -91,7 +107,9 @@ parkour-items:
   toggle-players:
     enabled: true
     slot: 8
-    material: "LIME_DYE" # Sera GRAY_DYE quand les autres joueurs sont en transparence
+    material: "LIME_DYE" # Objet quand les autres joueurs sont vus normalement
+    # Objet quand les autres joueurs sont vus en transparence
+    material-transparent: "GRAY_DYE"
     name: "&aJoueurs transparents"
     lore:
       - "&7Cliquez pour voir les autres joueurs en transparence,"

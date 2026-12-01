@@ -18,7 +18,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -86,8 +85,8 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
     /** Aide de la commande ; « import » n'y figure qu'en mode réseau, pour qui peut s'en servir. */
     private String usage(CommandSender sender) {
         boolean withImport = plugin.getNetwork() != null && sender.hasPermission("shparkour.admin.import");
-        return withImport ? "§b/parkour <create|delete|setup|reload|resettime|top|import>"
-            : "§b/parkour <create|delete|setup|reload|resettime|top>";
+        return plugin.getConfigManager().getMessage("usage").replace("{subs}", withImport
+            ? "create|delete|setup|reload|resettime|top|import" : "create|delete|setup|reload|resettime|top");
     }
 
     /** /parkour import : copie playerdata.yml dans la base du réseau, sans rien écraser. */
@@ -113,7 +112,7 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (args.length < 2) {
-            sender.sendMessage("§cUsage: /parkour create <nom>");
+            sender.sendMessage(plugin.getConfigManager().getMessage("usage-create"));
             return;
         }
         String parkourName = args[1];
@@ -132,7 +131,7 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (args.length < 2) {
-            sender.sendMessage("§cUsage: /parkour delete <nom>");
+            sender.sendMessage(plugin.getConfigManager().getMessage("usage-delete"));
             return;
         }
         String parkourName = args[1];
@@ -169,7 +168,7 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (args.length < 3) {
-            player.sendMessage("§cUsage: /parkour setup <nom> <option> [valeur]");
+            player.sendMessage(plugin.getConfigManager().getMessage("usage-setup"));
             return;
         }
 
@@ -177,8 +176,8 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
         Parkour parkour = parkourManager.getParkour(parkourName);
         if (parkour == null && parkourManager.isPending(parkourName)) {
             // Parcours en attente de son monde (voir ParkourManager) : rien à configurer avant son chargement.
-            player.sendMessage("§cLe parcours '" + parkourName + "' attend le chargement du monde "
-                + String.join(", ", parkourManager.getPendingWorlds(parkourName)) + ".");
+            player.sendMessage(plugin.getConfigManager().getMessage("setup.pending-world").replace("{parkour}", parkourName)
+                .replace("{worlds}", String.join(", ", parkourManager.getPendingWorlds(parkourName))));
             return;
         }
         if (parkour == null) {
@@ -210,7 +209,7 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
                 break;
             case "editcheckpoint":
                 if (args.length < 4) {
-                    player.sendMessage("§cUsage: /parkour setup " + parkourName + " editcheckpoint <index>");
+                    player.sendMessage(plugin.getConfigManager().getMessage("setup.usage-editcheckpoint").replace("{parkour}", parkourName));
                     return;
                 }
                 Integer editIndex = parseCheckpointIndex(args[3], player);
@@ -219,18 +218,19 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
                 }
                 Location oldCheckpointLocation = parkour.getCheckpoint(editIndex);
                 if (!parkour.editCheckpoint(editIndex, player.getLocation())) {
-                    player.sendMessage("§cCheckpoint introuvable. Index valide: 1 à " + parkour.getCheckpointCount() + ".");
+                    player.sendMessage(plugin.getConfigManager().getMessage("setup.checkpoint-not-found").replace("{count}", String.valueOf(parkour.getCheckpointCount())));
                     return;
                 }
                 plugin.getBlockManager().removeCheckpointPlate(parkour, oldCheckpointLocation);
                 plugin.getHologramManager().deleteCheckpointHologram(parkour, editIndex);
-                player.sendMessage("§aCheckpoint #" + (editIndex + 1) + " mis à jour pour le parcours '" + parkour.getDisplayName() + "'.");
+                player.sendMessage(plugin.getConfigManager().getMessage("setup.edit-checkpoint").replace("{index}", String.valueOf(editIndex + 1))
+                    .replace("{parkour}", parkour.getDisplayName()));
                 needsVisualUpdate = true;
                 break;
             case "deletecheckpoint":
             case "removecheckpoint":
                 if (args.length < 4) {
-                    player.sendMessage("§cUsage: /parkour setup " + parkourName + " deletecheckpoint <index>");
+                    player.sendMessage(plugin.getConfigManager().getMessage("setup.usage-deletecheckpoint").replace("{parkour}", parkourName));
                     return;
                 }
                 Integer deleteIndex = parseCheckpointIndex(args[3], player);
@@ -240,7 +240,7 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
                 int checkpointCountBeforeDelete = parkour.getCheckpointCount();
                 Location removedCheckpointLocation = parkour.getCheckpoint(deleteIndex);
                 if (!parkour.removeCheckpoint(deleteIndex)) {
-                    player.sendMessage("§cCheckpoint introuvable. Index valide: 1 à " + parkour.getCheckpointCount() + ".");
+                    player.sendMessage(plugin.getConfigManager().getMessage("setup.checkpoint-not-found").replace("{count}", String.valueOf(parkour.getCheckpointCount())));
                     return;
                 }
                 plugin.getBlockManager().removeCheckpointPlate(parkour, removedCheckpointLocation);
@@ -248,7 +248,8 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
                 if (checkpointCountBeforeDelete > 0) {
                     plugin.getHologramManager().deleteCheckpointHologram(parkour, checkpointCountBeforeDelete - 1);
                 }
-                player.sendMessage("§aCheckpoint #" + (deleteIndex + 1) + " supprimé du parcours '" + parkour.getDisplayName() + "'.");
+                player.sendMessage(plugin.getConfigManager().getMessage("setup.delete-checkpoint").replace("{index}", String.valueOf(deleteIndex + 1))
+                    .replace("{parkour}", parkour.getDisplayName()));
                 needsVisualUpdate = true;
                 break;
             case "setrespawn":
@@ -263,7 +264,7 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
                 break;
             case "setname":
                 if (args.length < 4) {
-                    player.sendMessage("§cUsage: /parkour setup " + parkourName + " setname <nouveau nom>");
+                    player.sendMessage(plugin.getConfigManager().getMessage("setup.usage-setname").replace("{parkour}", parkourName));
                     return;
                 }
                 String newName = String.join(" ", Arrays.copyOfRange(args, 3, args.length));
@@ -274,7 +275,7 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
                 parkour.save();
                 break;
             default:
-                player.sendMessage("§cOption inconnue. Options: setstart, setend, addcheckpoint, editcheckpoint, deletecheckpoint, setrespawn, setendspawn, setname.");
+                player.sendMessage(plugin.getConfigManager().getMessage("setup.unknown-option"));
                 break;
         }
 
@@ -291,7 +292,7 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (args.length < 3) {
-            sender.sendMessage("§cUsage: /parkour resettime <nom_parcours> <nom_joueur>");
+            sender.sendMessage(plugin.getConfigManager().getMessage("usage-resettime"));
             return;
         }
 
@@ -370,7 +371,6 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
     }
 
     private static final int TOP_PAGE_SIZE = 10;
-    private static final DateTimeFormatter TOP_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.systemDefault());
 
     /** /parkour top <parcours> [page] : classement complet, pour repérer les temps impossibles. */
     private void handleTop(CommandSender sender, String[] args) {
@@ -379,7 +379,7 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (args.length < 2) {
-            sender.sendMessage("§cUsage: /parkour top <nom_parcours> [page]");
+            sender.sendMessage(plugin.getConfigManager().getMessage("usage-top"));
             return;
         }
         Parkour parkour = parkourManager.getParkour(args[1]);
@@ -387,7 +387,7 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
         String displayName = parkour != null ? parkour.getDisplayName() : args[1];
         List<PlayerDataManager.Entry> entries = playerDataManager.getLeaderboard(internalName).entries();
         if (entries.isEmpty()) {
-            sender.sendMessage("§7Aucun temps enregistré sur le parcours §e" + displayName + "§7.");
+            sender.sendMessage(plugin.getConfigManager().getMessage("top.empty").replace("{parkour}", displayName));
             return;
         }
         int pages = (entries.size() + TOP_PAGE_SIZE - 1) / TOP_PAGE_SIZE;
@@ -396,17 +396,22 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
             try {
                 page = Math.max(1, Math.min(pages, Integer.parseInt(args[2])));
             } catch (NumberFormatException e) {
-                sender.sendMessage("§cLa page doit être un nombre entier.");
+                sender.sendMessage(plugin.getConfigManager().getMessage("top.page-invalid"));
                 return;
             }
         }
-        sender.sendMessage("§6§lClassement " + displayName + " §7(page " + page + "/" + pages + ", " + entries.size() + " joueurs)");
+        sender.sendMessage(plugin.getConfigManager().getMessage("top.header").replace("{parkour}", displayName).replace("{page}", String.valueOf(page))
+            .replace("{pages}", String.valueOf(pages)).replace("{count}", String.valueOf(entries.size())));
+        DateTimeFormatter dateFormat = plugin.getConfigManager().getTopDateFormat();
+        String dateText = plugin.getConfigManager().getText("top.date");
+        String lineText = plugin.getConfigManager().getMessage("top.line");
         int from = (page - 1) * TOP_PAGE_SIZE;
         for (int i = from; i < Math.min(entries.size(), from + TOP_PAGE_SIZE); i++) {
             PlayerDataManager.Entry entry = entries.get(i);
             String name = Objects.requireNonNullElse(playerDataManager.getName(entry.uuid()), entry.uuid().toString());
-            String date = entry.date() > 0 ? " §8(" + TOP_DATE.format(Instant.ofEpochMilli(entry.date())) + ")" : "";
-            sender.sendMessage("§7#" + (i + 1) + " §f" + TimeUtil.formatTime(entry.time()) + "s §7- §e" + name + date);
+            String date = entry.date() > 0 ? dateText.replace("{date}", dateFormat.format(Instant.ofEpochMilli(entry.date()))) : "";
+            sender.sendMessage(lineText.replace("{rank}", String.valueOf(i + 1)).replace("{time}", TimeUtil.formatTime(entry.time()))
+                .replace("{player}", name).replace("{date}", date));
         }
     }
 
@@ -491,12 +496,12 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
         try {
             index = Integer.parseInt(value);
         } catch (NumberFormatException exception) {
-            player.sendMessage("§cL'index du checkpoint doit être un nombre entier.");
+            player.sendMessage(plugin.getConfigManager().getMessage("setup.index-not-number"));
             return null;
         }
 
         if (index <= 0) {
-            player.sendMessage("§cL'index du checkpoint doit commencer à 1.");
+            player.sendMessage(plugin.getConfigManager().getMessage("setup.index-min"));
             return null;
         }
 
