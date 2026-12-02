@@ -292,7 +292,7 @@ public class ParkourManager {
         endParkour(player, finished, true);
     }
 
-    /** Objets reçus pendant le parcours : ce qui ne rentrait plus est jeté là où le joueur arrive, puis il est prévenu. */
+    /** Objets reçus pendant le parcours : ce qui ne rentrait plus est posé sur le joueur là où il arrive, puis il est prévenu. */
     private void afterRestore(Player player, PlayerStateManager.Restored restored) {
         ParkourItems.drop(player, restored.leftovers());
         if (restored.received() > 0) {

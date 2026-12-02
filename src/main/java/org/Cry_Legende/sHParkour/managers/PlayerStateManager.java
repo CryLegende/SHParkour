@@ -88,7 +88,7 @@ public class PlayerStateManager {
         }
         if (!received.isEmpty()) {
             plugin.getLogger().info(player.getName() + " : " + received.size() + " objet(s) reçu(s) pendant le parcours rendu(s)"
-                + (leftovers.isEmpty() ? "." : ", " + leftovers.size() + " au sol (inventaire plein)."));
+                + (leftovers.isEmpty() ? "." : ", " + leftovers.size() + " posé(s) sur le joueur (inventaire plein)."));
         }
         return new Restored(received.size(), leftovers);
     }

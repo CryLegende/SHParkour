@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHParkour.utils;
 
+import org.Cry_Legende.sHParkour.Dons;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -106,10 +107,10 @@ public final class ParkourItems {
         return new ArrayList<>(player.getInventory().addItem(items.toArray(ItemStack[]::new)).values());
     }
 
-    /** Jette au sol, aux pieds du joueur. */
+    /** Pose sur le joueur ce qui n'a pas tenu dans son inventaire, comme le reste d'un /give (voir {@link Dons}). */
     public static void drop(Player player, Collection<ItemStack> items) {
         for (ItemStack item : items) {
-            player.getWorld().dropItem(player.getLocation(), item);
+            Dons.poser(player, item);
         }
     }
 
