@@ -90,7 +90,34 @@ public class HologramManager {
         final String finalHoloName = holoName;
         final int[] finalArgs = args;
 
-        Bukkit.getScheduler().runTask(plugin, () -> createHologram(finalHoloName, finalBaseLocation, finalOffsetY, finalList, parkour, finalArgs));
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            // Demandé au pas d'un joueur, posé au tick suivant : entre les deux, le parcours a pu être supprimé, rechargé ou son
+            // point déplacé. Posé quand même, l'hologramme (persistant) resterait à l'ancien endroit ou sans parcours, et son nom
+            // pris empêcherait de poser le bon : le pas suivant redemande celui du parcours tel qu'il est.
+            if (plugin.getParkourManager().getParkour(parkour.getInternalName()) != parkour
+                || !finalBaseLocation.equals(pointOf(parkour, type))) {
+                return;
+            }
+            createHologram(finalHoloName, finalBaseLocation, finalOffsetY, finalList, parkour, finalArgs);
+        });
+    }
+
+    /** Position actuelle du point qui porte l'hologramme de ce type (« start », « end », « checkpoint_N »), null s'il n'existe plus. */
+    private static Location pointOf(Parkour parkour, String type) {
+        if (type.equals("start")) {
+            return parkour.getStart();
+        }
+        if (type.equals("end")) {
+            return parkour.getEnd();
+        }
+        if (type.startsWith("checkpoint_")) {
+            try {
+                return parkour.getCheckpoint(Integer.parseInt(type.substring("checkpoint_".length())));
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private void createHologram(String name, Location baseLocation, double offsetY, List<String> lines, Parkour parkour, int... args) {
