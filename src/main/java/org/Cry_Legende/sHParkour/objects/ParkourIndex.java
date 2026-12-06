@@ -38,8 +38,11 @@ public final class ParkourIndex<P> {
         public final double x;
         public final double y;
         public final double z;
-        /** Prochain essai de création permis (ms) : un hologramme qui ne peut pas être créé n'est pas retenté à chaque pas. */
-        public volatile long nextAttempt;
+        /**
+         * Prochain essai de création permis, en {@link System#nanoTime()} (comparer par différence) : un hologramme qui ne peut
+         * pas être créé n'est pas retenté à chaque pas. Le premier essai est permis tout de suite.
+         */
+        public volatile long nextAttempt = System.nanoTime();
 
         HoloPoint(P parkour, String type, String name, Point point) {
             this.parkour = parkour;

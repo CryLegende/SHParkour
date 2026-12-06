@@ -133,6 +133,16 @@ class ParkourIndexTest {
         assertEquals(0, index.plateCount());
     }
 
+    /** Premier essai de création permis tout de suite, sur l'horloge monotone (System.nanoTime peut être négatif). */
+    @Test
+    void premierEssaiDHologrammePermisToutDeSuite() {
+        ParkourIndex<String> index = ParkourIndex.<String>builder().add("a", "a", p(SPAWN, 1, 1, 1), null, List.of()).build();
+        ParkourIndex.HoloPoint<String> point = index.holoPoints(SPAWN)[0];
+        assertTrue(System.nanoTime() - point.nextAttempt >= 0);
+        point.nextAttempt = System.nanoTime() + 2_000_000_000L;
+        assertTrue(System.nanoTime() - point.nextAttempt < 0);
+    }
+
     @Test
     void lesPointsSontLesMemesPourToutLeMonde() {
         ParkourIndex<String> index = ParkourIndex.<String>builder().add("a", "a", p(SPAWN, 1, 1, 1), null, List.of()).build();

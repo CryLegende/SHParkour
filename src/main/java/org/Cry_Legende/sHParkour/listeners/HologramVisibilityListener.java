@@ -12,8 +12,11 @@ import org.bukkit.event.player.PlayerMoveEvent;
 
 public class HologramVisibilityListener implements Listener {
 
-    /** Délai avant de retenter la création d'un hologramme qui n'existe toujours pas (création au tick suivant, ou impossible). */
-    private static final long RETRY_MS = 2_000L;
+    /**
+     * Délai avant de retenter la création d'un hologramme qui n'existe toujours pas (création au tick suivant, ou impossible).
+     * Horloge monotone : un recul de l'heure de la machine ne bloque pas les essais suivants.
+     */
+    private static final long RETRY_NANOS = 2_000_000_000L;
 
     private final SHParkour plugin;
     private final HologramManager hologramManagerAPI;
@@ -52,9 +55,9 @@ public class HologramVisibilityListener implements Listener {
             }
             // Si l'hologramme n'existe PAS, on le crée (sa création se fait au tick suivant, sur le fil principal).
             if (hologramManagerAPI.getHologram(point.name).isEmpty()) {
-                long now = System.currentTimeMillis();
-                if (now >= point.nextAttempt) {
-                    point.nextAttempt = now + RETRY_MS;
+                long now = System.nanoTime();
+                if (now - point.nextAttempt >= 0) {
+                    point.nextAttempt = now + RETRY_NANOS;
                     plugin.getHologramManager().createSpecificHologram(point.parkour, point.type);
                 }
             }
