@@ -12,7 +12,7 @@
 # est dans le temps (toutes les médailles atteintes d'un coup). Placeholders {player} {parkour_display_name} {medal}
 # {time} {time_ms}. L'ordre de la liste ne change jamais : ajouter à la fin.
 #
-# Commandes (alias /shpk) :
+# Commandes (alias /shpk, /shparkour) :
 #   /parkour create <nom>                    Crée un parcours.                      shparkour.admin.create
 #   /parkour delete <nom>                    Supprime un parcours.                  shparkour.admin.delete
 #   /parkour setup <nom> <option>            Place départ, arrivée, checkpoints...  shparkour.admin.setup

@@ -16,7 +16,7 @@ libraries:
 commands:
   parkour:
     description: Commande principale du plugin SHParkour.
-    aliases: [shpk]
+    aliases: [shpk, shparkour]
     usage: "/<command> <create|delete|setup|reload|resettime|top|import>"
 
 permissions:

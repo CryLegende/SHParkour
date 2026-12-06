@@ -105,13 +105,13 @@ Vol, téléportation, ender pearls, effets (vitesse, saut, lévitation, chute le
 
 | Commande | Alias | Description | Permission |
 |---|---|---|---|
-| `/parkour create <nom>` | `/shpk create <nom>` | Crée un parcours. | `shparkour.admin.create` |
-| `/parkour delete <nom>` | `/shpk delete <nom>` | Supprime un parcours. | `shparkour.admin.delete` |
-| `/parkour setup <nom> <option>` | `/shpk setup <nom> <option>` | `setstart`, `setend`, `addcheckpoint`, `editcheckpoint`, `deletecheckpoint`, `setrespawn`, `setendspawn`, `setname`. | `shparkour.admin.setup` |
-| `/parkour reload` | `/shpk reload` | Recharge `config.yml`, `messages.yml` et les parcours (médailles comprises). Un fichier qui n'est pas du YAML valide n'est pas appliqué : rien n'est rechargé et le fichier est nommé. | `shparkour.admin.reload` |
-| `/parkour resettime <parcours> <pseudo\|uuid>` | `/shpk resettime <parcours> <pseudo\|uuid>`, `/parkour rt <parcours> <pseudo\|uuid>` | Retire le meilleur temps d'un joueur, connecté ou non. Le parcours reste « terminé » : la récompense de première fois n'est pas redonnée. | `shparkour.admin.resettime` |
-| `/parkour top <parcours> [page]` | `/shpk top <parcours> [page]` | Classement complet avec la date de chaque record. | `shparkour.admin.top` |
-| `/parkour import` | `/shpk import` | Mode réseau : copie `playerdata.yml` dans la base, sans rien écraser. | `shparkour.admin.import` |
+| `/parkour create <nom>` | `/shpk create <nom>`, `/shparkour create <nom>` | Crée un parcours. | `shparkour.admin.create` |
+| `/parkour delete <nom>` | `/shpk delete <nom>`, `/shparkour delete <nom>` | Supprime un parcours. | `shparkour.admin.delete` |
+| `/parkour setup <nom> <option>` | `/shpk setup <nom> <option>`, `/shparkour setup <nom> <option>` | `setstart`, `setend`, `addcheckpoint`, `editcheckpoint`, `deletecheckpoint`, `setrespawn`, `setendspawn`, `setname`. | `shparkour.admin.setup` |
+| `/parkour reload` | `/shpk reload`, `/shparkour reload` | Recharge `config.yml`, `messages.yml` et les parcours (médailles comprises). Un fichier qui n'est pas du YAML valide n'est pas appliqué : rien n'est rechargé et le fichier est nommé. | `shparkour.admin.reload` |
+| `/parkour resettime <parcours> <pseudo\|uuid>` | `/shpk resettime <parcours> <pseudo\|uuid>`, `/shparkour resettime <parcours> <pseudo\|uuid>`, `/parkour rt <parcours> <pseudo\|uuid>` | Retire le meilleur temps d'un joueur, connecté ou non. Le parcours reste « terminé » : la récompense de première fois n'est pas redonnée. | `shparkour.admin.resettime` |
+| `/parkour top <parcours> [page]` | `/shpk top <parcours> [page]`, `/shparkour top <parcours> [page]` | Classement complet avec la date de chaque record. | `shparkour.admin.top` |
+| `/parkour import` | `/shpk import`, `/shparkour import` | Mode réseau : copie `playerdata.yml` dans la base, sans rien écraser. | `shparkour.admin.import` |
 
 Le pseudo de `resettime` est cherché dans les données du plugin (pas de requête Mojang : le proxy est en online-mode et rendrait l'UUID premium au lieu de l'UUID du réseau).
 
