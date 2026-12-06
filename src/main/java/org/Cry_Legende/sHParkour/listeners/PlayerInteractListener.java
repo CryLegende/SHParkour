@@ -29,7 +29,8 @@ public class PlayerInteractListener implements Listener {
     @EventHandler
     public void onPlayerInteract(PlayerInteractEvent event) {
         Player player = event.getPlayer();
-        if (!parkourManager.isInParkour(player)) {
+        ParkourSession session = parkourManager.getSession(player);
+        if (session == null) {
             return;
         }
 
@@ -52,7 +53,6 @@ public class PlayerInteractListener implements Listener {
 
         event.setCancelled(true);
 
-        ParkourSession session = parkourManager.getSession(player);
         FileConfiguration config = plugin.getConfigManager().getMainConfig();
         int slot = player.getInventory().getHeldItemSlot();
 

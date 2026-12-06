@@ -3,16 +3,17 @@ package org.Cry_Legende.sHParkour.listeners;
 import de.oliver.fancyholograms.api.HologramManager;
 import org.Cry_Legende.sHParkour.SHParkour;
 import org.Cry_Legende.sHParkour.objects.Parkour;
+import org.Cry_Legende.sHParkour.objects.ParkourIndex;
 import org.bukkit.Location;
-import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerMoveEvent;
 
-import java.util.Collection;
-
 public class HologramVisibilityListener implements Listener {
+
+    /** Délai avant de retenter la création d'un hologramme qui n'existe toujours pas (création au tick suivant, ou impossible). */
+    private static final long RETRY_MS = 2_000L;
 
     private final SHParkour plugin;
     private final HologramManager hologramManagerAPI;
@@ -24,48 +25,39 @@ public class HologramVisibilityListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerMove(PlayerMoveEvent event) {
-        // Optimisation: ne s'exécute que si le joueur change de bloc.
-        if (event.getFrom().getBlockX() == event.getTo().getBlockX() &&
-            event.getFrom().getBlockY() == event.getTo().getBlockY() &&
-            event.getFrom().getBlockZ() == event.getTo().getBlockZ()) {
+        // Ne s'exécute que si le joueur change de bloc.
+        Location from = event.getFrom();
+        Location to = event.getTo();
+        if (from.getBlockX() == to.getBlockX() && from.getBlockY() == to.getBlockY() && from.getBlockZ() == to.getBlockZ()) {
             return;
         }
 
-        Player player = event.getPlayer();
-        Location playerLoc = player.getLocation();
-        Collection<Parkour> parkours = plugin.getParkourManager().getAllParkours();
-
-        for (Parkour parkour : parkours) {
-            // Vérifier et créer l'hologramme de départ si nécessaire
-            checkAndCreateHolo(parkour.getStart(), "start", playerLoc, parkour);
-
-            // Vérifier et créer l'hologramme de fin si nécessaire
-            checkAndCreateHolo(parkour.getEnd(), "end", playerLoc, parkour);
-
-            // Vérifier et créer les hologrammes de checkpoints
-            for (int i = 0; i < parkour.getCheckpoints().size(); i++) {
-                checkAndCreateHolo(parkour.getCheckpoint(i), "checkpoint_" + i, playerLoc, parkour);
-            }
+        // Les points d'hologramme du monde du joueur, calculés une fois par l'index : aucun parcours dans ce monde, rien à faire.
+        ParkourIndex.HoloPoint<Parkour>[] points = plugin.getParkourManager().getIndex().holoPoints(to.getWorld().getUID());
+        if (points.length == 0) {
+            return;
         }
-    }
-
-    private void checkAndCreateHolo(Location holoPoint, String type, Location playerLoc, Parkour parkour) {
-        if (holoPoint == null) return;
-
-        // On ne vérifie que pour les hologrammes dans le même monde que le joueur.
-        if (!holoPoint.getWorld().equals(playerLoc.getWorld())) return;
 
         // Le joueur doit être à moins de hologrammes.distance-apparition blocs pour déclencher la création.
-        double distance = plugin.getConfigManager().getMainConfig().getDouble("hologrammes.distance-apparition", 50);
-        if (holoPoint.distanceSquared(playerLoc) > distance * distance) return;
-
-        String holoName = "shparkour_" + parkour.getInternalName() + "_" + type;
-
-        // Si l'hologramme n'existe PAS, on le crée.
-        if (hologramManagerAPI.getHologram(holoName).isEmpty()) {
-            // On appelle la méthode de création de notre HologramManager
-            // Il est important que cette méthode soit maintenant synchrone
-            plugin.getHologramManager().createSpecificHologram(parkour, type);
+        double range = plugin.getConfigManager().getHologramDistanceSquared();
+        double x = to.getX();
+        double y = to.getY();
+        double z = to.getZ();
+        for (ParkourIndex.HoloPoint<Parkour> point : points) {
+            double dx = point.x - x;
+            double dy = point.y - y;
+            double dz = point.z - z;
+            if (dx * dx + dy * dy + dz * dz > range) {
+                continue;
+            }
+            // Si l'hologramme n'existe PAS, on le crée (sa création se fait au tick suivant, sur le fil principal).
+            if (hologramManagerAPI.getHologram(point.name).isEmpty()) {
+                long now = System.currentTimeMillis();
+                if (now >= point.nextAttempt) {
+                    point.nextAttempt = now + RETRY_MS;
+                    plugin.getHologramManager().createSpecificHologram(point.parkour, point.type);
+                }
+            }
         }
     }
 }

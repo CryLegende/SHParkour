@@ -6,8 +6,8 @@ import org.Cry_Legende.sHParkour.managers.PlayerDataManager;
 import org.Cry_Legende.sHParkour.objects.Medal;
 import org.Cry_Legende.sHParkour.objects.MedalEvaluator;
 import org.Cry_Legende.sHParkour.objects.Parkour;
+import org.Cry_Legende.sHParkour.utils.Couleurs;
 import org.Cry_Legende.sHParkour.utils.TimeUtil;
-import org.bukkit.ChatColor;
 import org.bukkit.OfflinePlayer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -108,7 +108,7 @@ public class ParkourExpansion extends PlaceholderExpansion {
             return none;
         }
         Medal best = MedalEvaluator.best(parkour.getMedals(), position -> data.hasClaimedMedal(player.getUniqueId(), parkourName, position));
-        return best == null ? none : ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', best.name()));
+        return best == null ? none : Couleurs.retirer(Couleurs.colorer(best.name()));
     }
 
     private String topValue(PlayerDataManager data, String parkour, String rankText, String type, String none) {

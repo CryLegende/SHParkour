@@ -13,33 +13,37 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 
 public class Parkour {
 
     private final SHParkour plugin;
     private final String internalName;
-    private String displayName;
-    private Location start;
-    private Location end;
-    private Location respawn;
-    private Location endSpawn;
-    private List<Location> checkpoints;
-    private Material startPlate;
-    private Material checkpointPlate;
-    private Material endPlate;
-    private long maxTime; // en millisecondes
-    private List<Medal> medals = List.of();
+    // Lus par les écouteurs de mouvement (plusieurs fils), changés par les commandes d'administration : volatile.
+    private volatile String displayName;
+    private volatile Location start;
+    private volatile Location end;
+    private volatile Location respawn;
+    private volatile Location endSpawn;
+    private final List<Location> checkpoints = new CopyOnWriteArrayList<>();
+    private volatile Material startPlate;
+    private volatile Material checkpointPlate;
+    private volatile Material endPlate;
+    private volatile long maxTime; // en millisecondes
+    private volatile List<Medal> medals = List.of();
+    // Fichier du parcours tel qu'il a été lu, relu seulement quand le fichier change (récompenses, hologrammes)
+    private volatile FileConfiguration config;
+    private volatile long configStamp;
 
     public Parkour(SHParkour plugin, String internalName) {
         this.plugin = plugin;
         this.internalName = internalName;
-        this.checkpoints = new ArrayList<>();
         load();
     }
 
     public void load() {
-        FileConfiguration config = plugin.getConfigManager().getParkourConfig(internalName);
+        FileConfiguration config = getConfig();
         if (config == null) return;
 
         this.displayName = config.getString("display-name", internalName);
@@ -58,14 +62,15 @@ public class Parkour {
         this.medals = MedalEvaluator.parse(config.getMapList("medailles"),
             warning -> plugin.getLogger().warning("Parcours " + internalName + ", " + warning));
 
-        this.checkpoints.clear();
-        List<String> checkpointStrings = config.getStringList("checkpoints");
-        for (String s : checkpointStrings) {
+        List<Location> loaded = new ArrayList<>();
+        for (String s : config.getStringList("checkpoints")) {
             Location loc = LocationUtil.deserialize(s);
             if (loc != null) {
-                this.checkpoints.add(loc);
+                loaded.add(loc);
             }
         }
+        this.checkpoints.clear();
+        this.checkpoints.addAll(loaded);
     }
 
     public void save() {
@@ -96,8 +101,25 @@ public class Parkour {
     }
 
     // Getters
+
+    /**
+     * Fichier du parcours. Gardé en mémoire et relu seulement quand le fichier a changé (modification à la main, ou
+     * enregistrement par une commande), au lieu d'être lu et analysé à chaque appel. Null si le fichier n'existe plus.
+     */
     public FileConfiguration getConfig() {
-        return plugin.getConfigManager().getParkourConfig(internalName);
+        File file = plugin.getConfigManager().getParkourFile(internalName);
+        long stamp = file.lastModified() + file.length();
+        FileConfiguration current = config;
+        if (current != null && stamp == configStamp) {
+            return current;
+        }
+        synchronized (this) {
+            if (config == null || stamp != configStamp) {
+                config = plugin.getConfigManager().getParkourConfig(internalName);
+                configStamp = stamp;
+            }
+            return config;
+        }
     }
 
     public String getInternalName() {
@@ -184,11 +206,13 @@ public class Parkour {
     public void setStart(Location start) {
         this.start = start;
         save();
+        plugin.getParkourManager().rebuildIndex();
     }
 
     public void setEnd(Location end) {
         this.end = end;
         save();
+        plugin.getParkourManager().rebuildIndex();
     }
 
     public void setRespawn(Location respawn) {
@@ -204,6 +228,7 @@ public class Parkour {
     public int addCheckpoint(Location checkpoint) {
         this.checkpoints.add(checkpoint);
         save();
+        plugin.getParkourManager().rebuildIndex();
         return this.checkpoints.size();
     }
 
@@ -213,6 +238,7 @@ public class Parkour {
         }
         this.checkpoints.set(index, checkpoint);
         save();
+        plugin.getParkourManager().rebuildIndex();
         return true;
     }
 
@@ -222,6 +248,7 @@ public class Parkour {
         }
         this.checkpoints.remove(index);
         save();
+        plugin.getParkourManager().rebuildIndex();
         return true;
     }
 }

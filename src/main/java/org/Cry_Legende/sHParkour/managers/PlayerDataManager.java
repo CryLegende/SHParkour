@@ -28,6 +28,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 
@@ -42,7 +43,8 @@ import java.util.logging.Level;
  *     completed: [usine]           # parcours déjà terminés : la récompense de première fois est acquise
  *     checkpoint-rewards: {...}    # récompenses de checkpoint déjà données ; les médailles de temps y sont aussi (index 1000 + position)
  * </pre>
- * Les écritures se font sur le thread principal ; les placeholders peuvent lire depuis un autre thread.
+ * Les tables sont concurrentes : les arrivées s'écrivent depuis le fil du joueur (région ou principal), les placeholders et
+ * la sauvegarde lisent depuis d'autres fils.
  */
 public class PlayerDataManager implements NetworkParkour.Sink {
 
@@ -79,11 +81,11 @@ public class PlayerDataManager implements NetworkParkour.Sink {
     /** Classements triés, invalidés à chaque changement de temps sur le parcours. */
     private final Map<String, Leaderboard> leaderboards = new ConcurrentHashMap<>();
 
-    // Sauvegardes : dirty et saveSequence sur le thread principal, writtenSequence sous writeLock.
+    // Sauvegardes : le texte du fichier est construit et écrit sous writeLock, d'après l'état de la mémoire à ce moment-là,
+    // donc la dernière écriture est toujours la plus récente. saveQueued regroupe les demandes rapprochées en une seule.
     private final Object writeLock = new Object();
-    private boolean dirty;
-    private long saveSequence;
-    private long writtenSequence;
+    private volatile boolean dirty;
+    private final AtomicBoolean saveQueued = new AtomicBoolean();
 
     public PlayerDataManager(SHParkour plugin) {
         this.plugin = plugin;
@@ -213,46 +215,48 @@ public class PlayerDataManager implements NetworkParkour.Sink {
         if (network != null) {
             return; // mode réseau : chaque changement est écrit en base tout de suite
         }
-        if (writeFile(snapshot(), ++saveSequence)) {
+        if (writeNow()) {
             plugin.getLogger().info("Toutes les donnees des joueurs ont ete sauvegardees.");
         }
     }
 
     /**
-     * Sauvegarde si des données ont changé (déconnexion, sauvegarde périodique) :
-     * l'écriture du fichier se fait hors du thread principal.
+     * Sauvegarde si des données ont changé (arrivée, récompense, déconnexion, sauvegarde périodique) : le texte du fichier
+     * est construit et écrit hors du thread principal. Plusieurs demandes rapprochées donnent une seule écriture.
      */
     public void savePlayerDataAsync() {
-        if (network != null || !dirty) {
+        if (network != null || !dirty || !saveQueued.compareAndSet(false, true)) {
             return;
         }
-        String data = snapshot();
-        long sequence = ++saveSequence;
-        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> writeFile(data, sequence));
+        try {
+            plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
+                saveQueued.set(false);
+                writeNow();
+            });
+        } catch (RuntimeException e) {
+            saveQueued.set(false); // plugin en cours d'arrêt : l'écriture de onDisable s'en charge
+        }
     }
 
-    private boolean writeFile(String data, long sequence) {
+    private boolean writeNow() {
         synchronized (writeLock) {
-            // Une sauvegarde plus récente a déjà été écrite : ne pas la remplacer par une ancienne.
-            if (sequence < writtenSequence) {
-                return false;
-            }
             try {
                 // Fichier temporaire puis renommage : un arrêt brutal pendant l'écriture ne laisse pas un fichier tronqué.
+                String data = snapshot();
                 File tmp = new File(playerDataFile.getParentFile(), playerDataFile.getName() + ".tmp");
                 Files.writeString(tmp.toPath(), data, StandardCharsets.UTF_8);
                 Files.move(tmp.toPath(), playerDataFile.toPath(),
                     StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                writtenSequence = sequence;
                 return true;
             } catch (IOException e) {
+                dirty = true; // à reprendre à la prochaine sauvegarde
                 plugin.getLogger().log(Level.SEVERE, "Impossible de sauvegarder playerdata.yml", e);
                 return false;
             }
         }
     }
 
-    /** Recopie les données en mémoire dans un YAML (thread principal) et renvoie le texte à écrire. */
+    /** Recopie les données en mémoire dans un YAML et renvoie le texte à écrire (sous writeLock). */
     private String snapshot() {
         dirty = false;
         YamlConfiguration config = new YamlConfiguration();

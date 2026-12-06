@@ -33,6 +33,7 @@ public final class SHParkour extends JavaPlugin {
     private PlayerDataManager playerDataManager;
     private PlayerStateManager playerStateManager;
     private BlockManager blockManager;
+    private ParkourExpansion expansion;
     // Non nul seulement avec SHNetwork : temps et récompenses sont dans la base partagée
     private NetworkParkour network;
 
@@ -89,8 +90,9 @@ public final class SHParkour extends JavaPlugin {
         }
 
         // Enregistrement des commandes et listeners
-        Objects.requireNonNull(getCommand("parkour")).setExecutor(new ParkourCommand(this));
-        Objects.requireNonNull(getCommand("parkour")).setTabCompleter(new ParkourCommand(this));
+        ParkourCommand parkourCommand = new ParkourCommand(this);
+        Objects.requireNonNull(getCommand("parkour")).setExecutor(parkourCommand);
+        Objects.requireNonNull(getCommand("parkour")).setTabCompleter(parkourCommand);
         getServer().getPluginManager().registerEvents(new PlayerMoveListener(this), this);
         getServer().getPluginManager().registerEvents(new PlayerInteractListener(this), this);
         getServer().getPluginManager().registerEvents(new ProtectionListener(this), this);
@@ -98,7 +100,8 @@ public final class SHParkour extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new HologramVisibilityListener(this), this);
         getServer().getPluginManager().registerEvents(new WorldListener(this), this);
 
-        new ParkourExpansion(this).register();
+        expansion = new ParkourExpansion(this);
+        expansion.register();
         blockManager.startIntegrityCheck();
         // Sauvegarde périodique : sans elle, un arrêt brutal perdait les records faits depuis la dernière déconnexion.
         long saveTicks = configManager.getMainConfig().getLong("sauvegarde-minutes", 5) * 60L * 20L;
@@ -110,6 +113,12 @@ public final class SHParkour extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        // Une expansion « persistante » reste chez PlaceholderAPI après l'arrêt du plugin : sans ce retrait, un rechargement
+        // à chaud garderait l'ancienne, liée aux anciennes données.
+        if (expansion != null) {
+            expansion.unregister();
+            expansion = null;
+        }
         if (parkourManager != null) {
             for (Parkour parkour : parkourManager.getAllParkours()) {
                 hologramManager.deleteHolograms(parkour);

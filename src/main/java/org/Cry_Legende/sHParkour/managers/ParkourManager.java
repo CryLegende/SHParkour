@@ -10,13 +10,14 @@ import org.Cry_Legende.sHParkour.objects.ArriveeRecord;
 import org.Cry_Legende.sHParkour.objects.Medal;
 import org.Cry_Legende.sHParkour.objects.MedalEvaluator;
 import org.Cry_Legende.sHParkour.objects.Parkour;
+import org.Cry_Legende.sHParkour.objects.ParkourIndex;
 import org.Cry_Legende.sHParkour.objects.ParkourSession;
 import org.Cry_Legende.sHParkour.objects.PlayerState;
 import org.Cry_Legende.sHParkour.utils.ParkourItems;
 import org.Cry_Legende.sHParkour.utils.LocationUtil;
+import org.Cry_Legende.sHParkour.utils.Couleurs;
 import org.Cry_Legende.sHParkour.utils.TimeUtil;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -34,7 +35,6 @@ import org.jetbrains.annotations.Nullable;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -42,19 +42,24 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 
 public class ParkourManager {
 
     private final SHParkour plugin;
-    private final Map<String, Parkour> parkours = new HashMap<>();
+    // Lues par les écouteurs de mouvement de tous les fils (régions comprises) : tables concurrentes
+    private final Map<String, Parkour> parkours = new ConcurrentHashMap<>();
     /**
      * Parcours dont un monde n'est pas encore chargé (PhantomWorlds charge des mondes après onEnable) :
      * nom de fichier -> mondes attendus. Le fichier n'est pas touché, le parcours est créé au chargement du monde.
      */
     private final Map<String, Set<String>> pendingParkours = new TreeMap<>();
-    private final Map<UUID, ParkourSession> playerSessions = new HashMap<>();
+    private final Map<UUID, ParkourSession> playerSessions = new ConcurrentHashMap<>();
     /** Joueurs en cours de téléportation par le plugin (ProtectionListener ne doit pas les sortir du parcours). */
-    private final Set<UUID> pluginTeleports = new HashSet<>();
+    private final Set<UUID> pluginTeleports = ConcurrentHashMap.newKeySet();
+    /** Plaques et hologrammes de tous les parcours chargés, par monde (voir {@link ParkourIndex}). */
+    private volatile ParkourIndex<Parkour> index = ParkourIndex.empty();
     private BukkitTask actionbarTask;
     private BukkitTask heldTask;
     /**
@@ -83,10 +88,14 @@ public class ParkourManager {
         pendingParkours.clear();
         File parkoursFolder = plugin.getConfigManager().getParkoursFolder();
         File[] files = parkoursFolder.listFiles((dir, name) -> name.endsWith(".yml"));
-        if (files == null) return;
+        if (files == null) {
+            rebuildIndex();
+            return;
+        }
         for (File file : files) {
             loadParkour(file.getName().replace(".yml", ""));
         }
+        rebuildIndex();
         plugin.getLogger().info(parkours.size() + " parcours ont été chargés.");
         pendingParkours.forEach((name, worlds) -> plugin.getLogger().info(
             "Parcours '" + name + "' en attente du chargement du monde " + String.join(", ", worlds) + "."));
@@ -138,6 +147,7 @@ public class ParkourManager {
                 plugin.getLogger().info("Parcours '" + name + "' mis en place (monde " + worldName + " chargé).");
             }
         }
+        rebuildIndex();
     }
 
     /** Remet en attente les parcours d'un monde déchargé : leurs positions ne seraient plus valides. */
@@ -156,6 +166,34 @@ public class ParkourManager {
             missing.add(world.getName());
             pendingParkours.put(name, missing);
         }
+        rebuildIndex();
+    }
+
+    /**
+     * Reconstruit l'index des plaques et des hologrammes : à appeler quand un parcours est chargé, retiré ou qu'un de ses points
+     * change. Les écouteurs lisent l'instantané précédent jusqu'à ce que le nouveau soit en place.
+     */
+    public void rebuildIndex() {
+        ParkourIndex.Builder<Parkour> builder = ParkourIndex.builder();
+        for (Parkour parkour : parkours.values()) {
+            List<ParkourIndex.Point> checkpoints = new ArrayList<>();
+            for (Location checkpoint : parkour.getCheckpoints()) {
+                checkpoints.add(point(checkpoint));
+            }
+            builder.add(parkour, parkour.getInternalName(), point(parkour.getStart()), point(parkour.getEnd()), checkpoints);
+        }
+        index = builder.build();
+    }
+
+    private static ParkourIndex.Point point(Location location) {
+        if (location == null || location.getWorld() == null) {
+            return null;
+        }
+        return new ParkourIndex.Point(location.getWorld().getUID(), location.getX(), location.getY(), location.getZ());
+    }
+
+    public ParkourIndex<Parkour> getIndex() {
+        return index;
     }
 
     /** Vrai si un fichier de parcours porte ce nom mais attend encore le chargement d'un monde. */
@@ -232,6 +270,7 @@ public class ParkourManager {
         player.setFlying(false);
         giveParkourItems(player);
         playerSessions.put(player.getUniqueId(), new ParkourSession(player.getUniqueId(), parkour, player.getLocation()));
+        // FixedMetadataValue est déprécié, mais cette métadonnée est lue par SHTempFly et SHDoubleJump (voir ACTIVE_METADATA_TAG)
         player.setMetadata(ACTIVE_METADATA_TAG, new FixedMetadataValue(plugin, true));
         player.sendMessage(plugin.getConfigManager().getMessage("parkour-join").replace("{parkour}", parkour.getDisplayName()));
         if (shInventoryPagesAPI != null) {
@@ -247,9 +286,10 @@ public class ParkourManager {
      * @param teleportToEndSpawn Si le joueur doit être téléporté au point de spawn de fin.
      */
     public void endParkour(Player player, boolean finished, boolean teleportToEndSpawn) {
-        if (!isInParkour(player)) return;
-
-        ParkourSession session = getSession(player);
+        // La session retirée est le ticket d'entrée : si deux fins arrivent en même temps (plaque d'arrivée, temps écoulé,
+        // déconnexion), une seule passe, l'arrivée n'est enregistrée et récompensée qu'une fois.
+        ParkourSession session = playerSessions.remove(player.getUniqueId());
+        if (session == null) return;
         Parkour parkour = session.getParkour();
 
         if (shInventoryPagesAPI != null) {
@@ -259,7 +299,6 @@ public class ParkourManager {
             restorePlayerVisibility(player);
         }
 
-        playerSessions.remove(player.getUniqueId());
         player.removeMetadata(ACTIVE_METADATA_TAG, plugin);
         PlayerStateManager.Restored restored = plugin.getPlayerStateManager().restoreState(player);
 
@@ -269,12 +308,15 @@ public class ParkourManager {
             player.sendMessage(plugin.getConfigManager().getMessage("parkour-finish").replace("{parkour}", parkour.getDisplayName()).replace("{time}", formattedTime));
             PlayerDataManager.FinishResult result = plugin.getPlayerDataManager()
                 .recordFinish(player.getUniqueId(), player.getName(), parkour.getInternalName(), time);
+            // Écrit tout de suite (hors fil principal) : un arrêt brutal ne doit pas faire redonner la récompense de première arrivée
+            plugin.getPlayerDataManager().savePlayerDataAsync();
             sendRecordLine(player, parkour, time, result.previousBest());
             // Trace console de chaque arrivée : sert à vérifier après coup un temps suspect.
             plugin.getLogger().info(player.getName() + " a termine '" + parkour.getInternalName() + "' en " + formattedTime + "s"
                 + (result.newBest() ? " (record, ancien : " + TimeUtil.formatTime(result.previousBest()) + ")" : ""));
             handleRewards(player, parkour, result.firstCompletion());
             handleMedals(player, parkour, time, formattedTime);
+            plugin.getPlayerDataManager().savePlayerDataAsync();
         } else {
             player.sendMessage(plugin.getConfigManager().getMessage("parkour-leave").replace("{parkour}", parkour.getDisplayName()));
         }
@@ -301,8 +343,8 @@ public class ParkourManager {
     }
 
     public void restartFromItem(Player player) {
-        if (!isInParkour(player)) return;
         ParkourSession session = getSession(player);
+        if (session == null) return;
         Parkour parkour = session.getParkour();
         Location respawnPoint = parkour.getRespawn();
         if (respawnPoint != null) {
@@ -375,15 +417,29 @@ public class ParkourManager {
         }
     }
 
+    /**
+     * Commande console d'une récompense. Une exception d'un plugin de commande ne doit pas interrompre la fin du parcours (les
+     * autres commandes, les médailles, le retour au point de fin et les objets reçus pendant la course suivent) : elle est
+     * écrite en console avec la commande qui l'a causée.
+     */
+    private void runConsoleCommand(String command, String what, String playerName) {
+        try {
+            plugin.getServer().dispatchCommand(plugin.getServer().getConsoleSender(), command);
+        } catch (RuntimeException e) {
+            plugin.getLogger().log(Level.WARNING, what + " de " + playerName + " : la commande '" + command + "' a échoué, la suite continue", e);
+        }
+    }
+
     private void handleRewards(Player player, Parkour parkour, boolean isFirstCompletion) {
-        ConfigurationSection rewardsConfig = parkour.getConfig().getConfigurationSection("rewards");
+        FileConfiguration parkourConfig = parkour.getConfig();
+        ConfigurationSection rewardsConfig = parkourConfig == null ? null : parkourConfig.getConfigurationSection("rewards");
         if (rewardsConfig == null || !rewardsConfig.getBoolean("enabled", false)) return;
         boolean firstTimeOnly = rewardsConfig.getBoolean("first-time-only", true);
         if (firstTimeOnly && !isFirstCompletion) return;
         List<String> commands = rewardsConfig.getStringList("commands");
         for (String cmd : commands) {
             String processedCmd = cmd.replace("{player}", player.getName()).replace("{parkour_display_name}", parkour.getDisplayName());
-            plugin.getServer().dispatchCommand(plugin.getServer().getConsoleSender(), processedCmd);
+            runConsoleCommand(processedCmd, "Récompense d'arrivée '" + parkour.getInternalName() + "'", player.getName());
         }
     }
 
@@ -400,8 +456,8 @@ public class ParkourManager {
         for (int position : MedalEvaluator.reached(medals, time, p -> data.hasClaimedMedal(uuid, parkourName, p))) {
             Medal medal = medals.get(position);
             data.setMedalClaimed(uuid, parkourName, position);
-            String coloredName = ChatColor.translateAlternateColorCodes('&', medal.name());
-            String plainName = ChatColor.stripColor(coloredName);
+            String coloredName = Couleurs.colorer(medal.name());
+            String plainName = Couleurs.retirer(coloredName);
             player.sendMessage(plugin.getConfigManager().getMessage("medal-earned")
                 .replace("{medal}", coloredName).replace("{parkour}", parkour.getDisplayName()));
             plugin.getLogger().info(player.getName() + " a obtenu la médaille '" + plainName + "' sur '" + parkourName + "' en " + formattedTime + "s");
@@ -412,17 +468,24 @@ public class ParkourManager {
                     .replace("{medal}", plainName)
                     .replace("{time}", formattedTime)
                     .replace("{time_ms}", String.valueOf(time));
-                plugin.getServer().dispatchCommand(plugin.getServer().getConsoleSender(), processedCmd);
+                runConsoleCommand(processedCmd, "Médaille '" + plainName + "' sur '" + parkourName + "'", player.getName());
             }
         }
     }
 
     private void handleCheckpointRewards(Player player, Parkour parkour, int checkpointIndex) {
-        ConfigurationSection rewardsConfig = parkour.getConfig().getConfigurationSection("checkpoint-rewards");
+        FileConfiguration parkourConfig = parkour.getConfig();
+        ConfigurationSection rewardsConfig = parkourConfig == null ? null : parkourConfig.getConfigurationSection("checkpoint-rewards");
         if (rewardsConfig == null || !rewardsConfig.getBoolean("enabled", false)) return;
         boolean firstTimeOnly = rewardsConfig.getBoolean("first-time-only", true);
-        if (firstTimeOnly && plugin.getPlayerDataManager().hasClaimedCheckpointReward(player.getUniqueId(), parkour.getInternalName(), checkpointIndex)) {
+        PlayerDataManager data = plugin.getPlayerDataManager();
+        if (firstTimeOnly && data.hasClaimedCheckpointReward(player.getUniqueId(), parkour.getInternalName(), checkpointIndex)) {
             return;
+        }
+        // Notée comme donnée avant ses commandes (comme les médailles) : une commande qui échoue ne la fait pas redonner
+        if (firstTimeOnly) {
+            data.setCheckpointRewardClaimed(player.getUniqueId(), parkour.getInternalName(), checkpointIndex);
+            data.savePlayerDataAsync();
         }
 
         List<String> commands = rewardsConfig.getStringList("commands");
@@ -431,17 +494,13 @@ public class ParkourManager {
                 .replace("{player}", player.getName())
                 .replace("{parkour_display_name}", parkour.getDisplayName())
                 .replace("{checkpoint_index}", String.valueOf(checkpointIndex + 1));
-            plugin.getServer().dispatchCommand(plugin.getServer().getConsoleSender(), processedCmd);
-        }
-
-        if (firstTimeOnly) {
-            plugin.getPlayerDataManager().setCheckpointRewardClaimed(player.getUniqueId(), parkour.getInternalName(), checkpointIndex);
+            runConsoleCommand(processedCmd, "Récompense du checkpoint " + (checkpointIndex + 1) + " de '" + parkour.getInternalName() + "'", player.getName());
         }
     }
 
     public void fall(Player player) {
-        if (!isInParkour(player)) return;
         ParkourSession session = getSession(player);
+        if (session == null) return;
         Location teleportLocation;
         int lastCheckpointIndex = session.getLastCheckpoint();
         if (lastCheckpointIndex != -1) {
@@ -458,8 +517,8 @@ public class ParkourManager {
     }
 
     public void reachCheckpoint(Player player, int checkpointIndex) {
-        if (!isInParkour(player)) return;
         ParkourSession session = getSession(player);
+        if (session == null) return;
         if (checkpointIndex == session.getLastCheckpoint() + 1) {
             session.setLastCheckpoint(checkpointIndex);
             player.sendMessage(plugin.getConfigManager().getMessage("checkpoint-reached").replace("{index}", String.valueOf(checkpointIndex + 1)));
@@ -488,6 +547,7 @@ public class ParkourManager {
             Parkour parkour = new Parkour(plugin, name);
             parkours.put(name.toLowerCase(), parkour);
             plugin.getBlockManager().placeParkourBlocks(parkour);
+            rebuildIndex();
         }
     }
 
@@ -498,15 +558,16 @@ public class ParkourManager {
         }
         Parkour parkour = getParkour(name);
         if (parkour != null) {
-            new ArrayList<>(playerSessions.keySet()).forEach(uuid -> {
-                Player p = Bukkit.getPlayer(uuid);
-                if (p != null && getSession(p).getParkour().equals(parkour)) {
+            new ArrayList<>(playerSessions.values()).forEach(session -> {
+                Player p = Bukkit.getPlayer(session.getPlayerUUID());
+                if (p != null && session.getParkour().equals(parkour)) {
                     endParkour(p, false);
                 }
             });
             plugin.getHologramManager().deleteHolograms(parkour);
             plugin.getBlockManager().removeParkourBlocks(parkour);
             parkours.remove(name.toLowerCase());
+            rebuildIndex();
             plugin.getConfigManager().deleteParkourFile(name);
         }
     }
@@ -550,7 +611,7 @@ public class ParkourManager {
     }
 
     private void startActionbarTask() {
-        // Tâche synchrone : elle lit le monde du joueur et modifie playerSessions (HashMap non thread-safe).
+        // Tâche synchrone : elle lit le monde du joueur et peut retirer une session (table concurrente).
         actionbarTask = new BukkitRunnable() {
             @Override
             public void run() {

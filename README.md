@@ -27,6 +27,10 @@ Un clic droit sur une tête posée (`PLAYER_HEAD`, `PLAYER_WALL_HEAD`) ne lance 
 checkpoint, recommencer, quitter, toggle-players) : le clic est laissé au plugin qui possède la tête, par exemple les
 maisons de pain d'épice de SHCollectibles ramassées pendant un parcours.
 
+## Récompenses et sauvegarde
+
+Une commande de récompense (arrivée, checkpoint, médaille) qui échoue est écrite en console avec la commande en cause : les suivantes, les médailles, le retour au point de fin et la remise des objets reçus pendant la course se font quand même. Une récompense de checkpoint est notée comme donnée avant ses commandes, comme une médaille. Chaque arrivée et chaque récompense notée sont écrites dans `playerdata.yml` tout de suite (hors du fil principal), en plus de la sauvegarde toutes les `sauvegarde-minutes` minutes et de celle à la déconnexion. Le fichier d'un parcours (`parkours/<nom>.yml`) est relu dès qu'il change pour les récompenses et les hologrammes ; les points, les plaques et les médailles se relisent avec `/parkour reload`.
+
 ## Placeholders
 
 | Placeholder | Valeur |

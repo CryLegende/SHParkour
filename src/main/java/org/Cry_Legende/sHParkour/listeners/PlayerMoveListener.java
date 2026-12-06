@@ -1,12 +1,13 @@
 package org.Cry_Legende.sHParkour.listeners;
 
 import org.Cry_Legende.sHParkour.SHParkour;
+import org.Cry_Legende.sHParkour.managers.ConfigManager;
 import org.Cry_Legende.sHParkour.managers.ParkourManager;
 import org.Cry_Legende.sHParkour.objects.Parkour;
+import org.Cry_Legende.sHParkour.objects.ParkourIndex;
 import org.Cry_Legende.sHParkour.objects.ParkourSession;
 import org.bukkit.Location;
-import org.bukkit.Material;
-import org.bukkit.block.Block;
+import org.bukkit.Tag;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -22,75 +23,60 @@ public class PlayerMoveListener implements Listener {
         this.parkourManager = plugin.getParkourManager();
     }
 
-    @EventHandler
+    // Un déplacement annulé par un autre plugin n'a pas eu lieu : il ne fait pas toucher une plaque.
+    @EventHandler(ignoreCancelled = true)
     public void onPlayerMove(PlayerMoveEvent event) {
-        Player player = event.getPlayer();
         Location to = event.getTo();
-
-        if (event.getFrom().getBlockX() == to.getBlockX() &&
-            event.getFrom().getBlockY() == to.getBlockY() &&
-            event.getFrom().getBlockZ() == to.getBlockZ()) {
+        Location from = event.getFrom();
+        int x = to.getBlockX();
+        int y = to.getBlockY();
+        int z = to.getBlockZ();
+        if (from.getBlockX() == x && from.getBlockY() == y && from.getBlockZ() == z) {
             return;
         }
+        Player player = event.getPlayer();
 
-        if (parkourManager.isInParkour(player)) {
-            ParkourSession session = parkourManager.getSession(player);
+        ParkourSession session = parkourManager.getSession(player);
+        if (session != null) {
+            ConfigManager config = plugin.getConfigManager();
+            // isOnGround() est déprécié (état envoyé par le client) mais reste le seul signal sans collision à recalculer par pas
             if (player.isOnGround()) {
                 session.setLastSafeLocation(player.getLocation());
-            } else if (plugin.getConfigManager().getMainConfig().getBoolean("fall-protection.enabled", true)) {
-                double maxFallDistance = plugin.getConfigManager().getMainConfig().getDouble("fall-protection.max-fall-distance", 8.0);
-                if (maxFallDistance > 0 && session.getLastSafeLocation() != null) {
-                    if (session.getLastSafeLocation().getY() - to.getY() > maxFallDistance) {
-                        parkourManager.fall(player);
-                        session.setLastSafeLocation(player.getLocation());
-                        return;
-                    }
+            } else if (config.isFallProtectionEnabled()) {
+                double maxFallDistance = config.getMaxFallDistance();
+                Location lastSafe = session.getLastSafeLocation();
+                if (maxFallDistance > 0 && lastSafe != null && lastSafe.getY() - to.getY() > maxFallDistance) {
+                    parkourManager.fall(player);
+                    session.setLastSafeLocation(player.getLocation());
+                    return;
                 }
             }
         }
 
-        Block blockAtFeet = to.getBlock();
-        if (!isPressurePlate(blockAtFeet.getType())) {
+        // Une recherche dans l'index des plaques ; le bloc n'est lu que si une plaque de parcours est bien là
+        ParkourIndex.Plate<Parkour> plate = parkourManager.getIndex().plateAt(to.getWorld().getUID(), x, y, z);
+        if (plate == null || !Tag.PRESSURE_PLATES.isTagged(to.getBlock().getType())) {
             return;
         }
-
-        Location plateLocation = blockAtFeet.getLocation();
-        for (Parkour parkour : parkourManager.getAllParkours()) {
-            if (areLocationsEqual(parkour.getStart(), plateLocation)) {
-                parkourManager.startParkour(player, parkour);
-                return;
-            }
-            if (areLocationsEqual(parkour.getEnd(), plateLocation)) {
-                if (parkourManager.isInParkour(player) && parkourManager.getSession(player).getParkour().equals(parkour)) {
-                    ParkourSession session = parkourManager.getSession(player);
-                    if (session.getLastCheckpoint() == parkour.getCheckpointCount() - 1) {
+        Parkour parkour = plate.parkour();
+        switch (plate.kind()) {
+            case START -> parkourManager.startParkour(player, parkour);
+            case END -> {
+                ParkourSession current = parkourManager.getSession(player);
+                if (current != null && current.getParkour().equals(parkour)) {
+                    if (current.getLastCheckpoint() == parkour.getCheckpointCount() - 1) {
                         parkourManager.endParkour(player, true);
                     } else {
                         player.sendMessage(plugin.getConfigManager().getMessage("checkpoints-missing"));
                     }
                 }
-                return;
             }
-            for (int i = 0; i < parkour.getCheckpointCount(); i++) {
-                if (areLocationsEqual(parkour.getCheckpoint(i), plateLocation)) {
-                    if (parkourManager.isInParkour(player) && parkourManager.getSession(player).getParkour().equals(parkour)) {
-                        parkourManager.reachCheckpoint(player, i);
-                    }
-                    return;
+            case CHECKPOINT -> {
+                ParkourSession current = parkourManager.getSession(player);
+                if (current != null && current.getParkour().equals(parkour)) {
+                    parkourManager.reachCheckpoint(player, plate.index());
                 }
             }
         }
-    }
-
-    private boolean isPressurePlate(Material material) {
-        return material.name().endsWith("_PRESSURE_PLATE");
-    }
-
-    private boolean areLocationsEqual(Location loc1, Location loc2) {
-        if (loc1 == null || loc2 == null) return false;
-        return loc1.getWorld().equals(loc2.getWorld()) &&
-            loc1.getBlockX() == loc2.getBlockX() &&
-            loc1.getBlockY() == loc2.getBlockY() &&
-            loc1.getBlockZ() == loc2.getBlockZ();
     }
 }

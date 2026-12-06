@@ -5,10 +5,11 @@ import de.oliver.fancyholograms.api.hologram.Hologram;
 import org.Cry_Legende.sHParkour.SHParkour;
 import org.Cry_Legende.sHParkour.objects.Parkour;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
+import org.Cry_Legende.sHParkour.utils.Couleurs;
 import org.bukkit.Color; // <<<< NOUVEL IMPORT
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Display;
 
 import java.util.List;
@@ -44,7 +45,8 @@ public class HologramManager {
     }
 
     public void createSpecificHologram(Parkour parkour, String type) {
-        ConfigurationSection holoConfig = parkour.getConfig().getConfigurationSection("holograms");
+        FileConfiguration parkourConfig = parkour.getConfig();
+        ConfigurationSection holoConfig = parkourConfig == null ? null : parkourConfig.getConfigurationSection("holograms");
         if (holoConfig == null) return;
 
         String holoName;
@@ -103,7 +105,7 @@ public class HologramManager {
         data.setBackground(Color.fromARGB(0, 0, 0, 0));
 
         List<String> processedLines = lines.stream()
-            .map(line -> ChatColor.translateAlternateColorCodes('&', line))
+            .map(line -> Couleurs.colorer(line))
             .map(line -> line.replace("{parkour_display_name}", parkour.getDisplayName()).replace("{parkour_name}", parkour.getInternalName()))
             .map(line -> (args.length > 0) ? line.replace("{checkpoint_index}", String.valueOf(args[0])) : line)
             .toList();

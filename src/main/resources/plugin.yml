@@ -1,7 +1,7 @@
 name: SHParkour
 version: '${project.version}'
 main: org.Cry_Legende.sHParkour.SHParkour
-api-version: '1.20'
+api-version: '1.21'
 author: Cry_Legende
 description: Un plugin de parkour avancé avec création de parcours, checkpoints, hologrammes, médailles de temps et protections.
 depend: [PlaceholderAPI, FancyHolograms, SHInventoryPages, packetevents]

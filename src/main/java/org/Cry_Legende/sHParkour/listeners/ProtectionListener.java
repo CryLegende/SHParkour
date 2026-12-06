@@ -16,6 +16,7 @@ import org.bukkit.event.player.PlayerToggleFlightEvent;
 import org.bukkit.potion.PotionEffectType;
 
 import java.util.List;
+import java.util.Locale;
 
 public class ProtectionListener implements Listener {
 
@@ -62,7 +63,7 @@ public class ProtectionListener implements Listener {
     public void onCommandPreprocess(PlayerCommandPreprocessEvent event) {
         Player player = event.getPlayer();
         if (parkourManager.isInParkour(player) && !player.hasPermission("shparkour.admin.bypass.commands")) {
-            String command = event.getMessage().substring(1).split(" ")[0].toLowerCase();
+            String command = event.getMessage().substring(1).split(" ")[0].toLowerCase(Locale.ROOT);
             if (!plugin.getConfigManager().getWhitelistedCommands().contains(command)) {
                 event.setCancelled(true);
                 player.sendMessage(plugin.getConfigManager().getMessage("protection.command-denied"));

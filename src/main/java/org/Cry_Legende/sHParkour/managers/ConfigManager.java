@@ -4,7 +4,7 @@ import org.Cry_Legende.sHParkour.FichierConfig;
 import org.Cry_Legende.sHParkour.NomsJeu;
 import org.Cry_Legende.sHParkour.SHParkour;
 import org.Cry_Legende.sHParkour.utils.ParkourItems;
-import org.bukkit.ChatColor;
+import org.Cry_Legende.sHParkour.utils.Couleurs;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -21,17 +21,26 @@ import java.nio.file.Files;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.logging.Level;
 
 public class ConfigManager {
 
     private final SHParkour plugin;
-    private FileConfiguration mainConfig;
-    private FileConfiguration messages;
+    // Remplacés au rechargement, lus par tous les fils : volatile
+    private volatile FileConfiguration mainConfig;
+    private volatile FileConfiguration messages;
     private File parkoursFolder;
-    private List<PotionEffectType> forbiddenEffects = List.of();
+    private volatile List<PotionEffectType> forbiddenEffects = List.of();
+    // Options lues à chaque pas de joueur, calculées une fois par lecture de config.yml
+    private volatile boolean fallProtectionEnabled = true;
+    private volatile double maxFallDistance = 8.0;
+    private volatile double hologramDistanceSquared = 2500.0;
+    private volatile Set<String> whitelistedCommands = Set.of();
+    private volatile String actionbarFormat = "&b{parkour_display_name} &7| Temps: &f{time}";
 
     public ConfigManager(SHParkour plugin) {
         this.plugin = plugin;
@@ -86,6 +95,12 @@ public class ConfigManager {
             }
         }
         forbiddenEffects = List.copyOf(effects);
+        fallProtectionEnabled = mainConfig.getBoolean("fall-protection.enabled", true);
+        maxFallDistance = mainConfig.getDouble("fall-protection.max-fall-distance", 8.0);
+        double distance = mainConfig.getDouble("hologrammes.distance-apparition", 50);
+        hologramDistanceSquared = distance * distance;
+        actionbarFormat = mainConfig.getString("actionbar-format", "&b{parkour_display_name} &7| Temps: &f{time}");
+        whitelistedCommands = buildWhitelistedCommands();
     }
 
     /**
@@ -157,19 +172,38 @@ public class ConfigManager {
         if (prefix == null) {
             prefix = "";
         }
-        return ChatColor.translateAlternateColorCodes('&', prefix + message);
+        return Couleurs.colorer(prefix + message);
     }
 
-    /** Commandes autorisées en parcours : la liste de config.yml plus /parkour et ses alias. */
-    public List<String> getWhitelistedCommands() {
-        List<String> commands = new ArrayList<>();
+    /** Commandes autorisées en parcours : la liste de config.yml plus /parkour et ses alias (calculée à chaque lecture de config.yml). */
+    public Set<String> getWhitelistedCommands() {
+        return whitelistedCommands;
+    }
+
+    private Set<String> buildWhitelistedCommands() {
+        Set<String> commands = new HashSet<>();
         mainConfig.getStringList("allowed-commands").forEach(command -> commands.add(command.toLowerCase(Locale.ROOT)));
         PluginCommand parkourCommand = plugin.getCommand("parkour");
         if (parkourCommand != null) {
             commands.add(parkourCommand.getName().toLowerCase(Locale.ROOT));
             parkourCommand.getAliases().forEach(alias -> commands.add(alias.toLowerCase(Locale.ROOT)));
         }
-        return commands;
+        return Set.copyOf(commands);
+    }
+
+    /** config.yml, fall-protection.enabled. */
+    public boolean isFallProtectionEnabled() {
+        return fallProtectionEnabled;
+    }
+
+    /** config.yml, fall-protection.max-fall-distance (0 ou moins : pas de limite). */
+    public double getMaxFallDistance() {
+        return maxFallDistance;
+    }
+
+    /** Carré de hologrammes.distance-apparition : distance à laquelle un joueur fait apparaître les hologrammes. */
+    public double getHologramDistanceSquared() {
+        return hologramDistanceSquared;
     }
 
     /** Effets de potion retirés à un joueur en parcours (config.yml effets-interdits). */
@@ -180,7 +214,7 @@ public class ConfigManager {
     /** Texte de messages.yml sans préfixe, codes couleur traduits, "" s'il manque : mots insérés dans d'autres textes. */
     public String getText(String path) {
         String text = messages.getString(path);
-        return text == null ? "" : ChatColor.translateAlternateColorCodes('&', text);
+        return text == null ? "" : Couleurs.colorer(text);
     }
 
     /** Format des dates de /parkour top (messages.yml top.date-format), celui du jar si le motif est invalide. */
@@ -195,7 +229,7 @@ public class ConfigManager {
     }
 
     public String getActionbarFormat() {
-        return mainConfig.getString("actionbar-format", "&b{parkour_display_name} &7| Temps: &f{time}");
+        return actionbarFormat;
     }
 
     public FileConfiguration getMainConfig() {

@@ -1,7 +1,7 @@
 package org.Cry_Legende.sHParkour.objects;
 
 import org.Cry_Legende.sHParkour.utils.TimeUtil;
-import org.bukkit.ChatColor;
+import org.Cry_Legende.sHParkour.utils.Couleurs;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -9,7 +9,7 @@ import java.util.function.IntPredicate;
 
 /**
  * La ligne affichée sous l'arrivée d'un parcours : le record battu (ou la distance qui reste pour le battre) et la médaille
- * la plus facile que le joueur n'a pas encore. Rien de Bukkit à part les codes couleur : la logique se teste seule.
+ * la plus facile que le joueur n'a pas encore. Rien de Bukkit : la logique se teste seule.
  */
 public final class ArriveeRecord {
 
@@ -52,9 +52,9 @@ public final class ArriveeRecord {
             if (ligne.length() > 0) {
                 ligne.append(' ');
             }
-            String nom = ChatColor.translateAlternateColorCodes('&', prochaine.name());
+            String nom = Couleurs.colorer(prochaine.name());
             ligne.append(textes.medaille()
-                .replace("{de}", de(ChatColor.stripColor(nom)))
+                .replace("{de}", de(Couleurs.retirer(nom)))
                 .replace("{medal}", nom)
                 .replace("{seuil}", seuil(prochaine.maxTimeMs())));
         }
