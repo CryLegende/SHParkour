@@ -106,6 +106,7 @@ medal-earned: "&7&l« &a&lSH &8&l» &7Médaille {medal}&7 obtenue sur &b{parkour
 
 # Rechargement
 reload-failed: "&7&l« &c&lSH &8&l» &7{file} n'est pas un YAML valide, &crien n'a été rechargé&7 (voir la console)."
+reload-infini-failed: "&7&l« &c&lSH &8&l» &7{file} n'est pas un YAML valide : le reste est rechargé, &cles zones et les portails d'avant restent&7 (voir la console)."
 
 # ------------------------------------------------------------------------ Mode infini
 # Variables : {score} {record} {ancien} {zone} {joueur} {rang} {page} {pages} {nombre} {monde} {difficulte} {joueurs} {max} {portail}
@@ -121,6 +122,7 @@ infini:
   # Fin de partie
   chute: "&7&l« &c&lSH &8&l» &cVous êtes tombés&7, vous avez fait &r{score} jumps"
   fin: "&7&l« &c&lSH &8&l» &7Fin du mode parcours, raison: "
+  arret: "&7&l« &e&lSH &8&l» &7Vous avez arrêté le parcours, vous avez fait &r{score} jumps"
   record: "&7&l« &e&lSH &8&l» &7Vous avez battu votre ancien record qui était de &f{ancien} jumps &7!"
   erreur: "&7&l« &c&lSH &8&l» &7Impossible de lancer le parcours pour le moment, réessayez dans un instant."
   raisons:
@@ -155,7 +157,7 @@ infini:
   # /parkour endless
   admin:
     usage: "&b/parkour endless <zone|portal|start|stop|reset|top|list>"
-    usage-zone: "&cUsage: /parkour endless zone <nom> <create|pos1|pos2|chute|difficulte <d>|max <n>|remove|info>"
+    usage-zone: "&cUsage: /parkour endless zone <nom> <create|pos1|pos2|fall|difficulty <d>|max <n>|remove|info>"
     usage-portail: "&cUsage: /parkour endless portal <nom> <add [zone]|remove>"
     usage-start: "&cUsage: /parkour endless start <joueur> [zone]"
     usage-stop: "&cUsage: /parkour endless stop <joueur>"

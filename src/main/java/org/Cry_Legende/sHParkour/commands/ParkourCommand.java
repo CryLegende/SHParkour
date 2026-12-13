@@ -1,6 +1,7 @@
 package org.Cry_Legende.sHParkour.commands;
 
 import org.Cry_Legende.sHParkour.SHParkour;
+import org.Cry_Legende.sHParkour.infini.CommandesInfini;
 import org.Cry_Legende.sHParkour.managers.ParkourManager;
 import org.Cry_Legende.sHParkour.managers.PlayerDataManager;
 import org.Cry_Legende.sHParkour.objects.Parkour;
@@ -78,7 +79,7 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
     /** Aide de la commande : les sous-commandes que l'expéditeur peut utiliser. */
     private String usage(CommandSender sender) {
         List<String> subs = new ArrayList<>(List.of("create", "delete", "setup", "reload", "resettime", "top", "endless"));
-        subs.removeIf(sub -> !sender.hasPermission("shparkour.admin." + (sub.equals("reload") ? "reload" : sub)));
+        subs.removeIf(sub -> sub.equals("endless") ? !CommandesInfini.peutAdministrer(sender) : !sender.hasPermission("shparkour.admin." + sub));
         return plugin.getConfigManager().getMessage("usage").replace("{subs}", String.join("|", subs));
     }
 
@@ -128,7 +129,9 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
         // config.yml (objets, commandes autorisées), messages.yml puis les parcours (médailles comprises).
         String failed = plugin.getConfigManager().reloadConfigs();
         if (failed != null) {
-            sender.sendMessage(plugin.getConfigManager().getMessage("reload-failed").replace("{file}", failed));
+            // infini.yml est lu en dernier : le reste est déjà rechargé, seules les zones d'avant restent
+            sender.sendMessage(plugin.getConfigManager().getMessage(failed.equals("infini.yml") ? "reload-infini-failed" : "reload-failed")
+                .replace("{file}", failed));
             return;
         }
         sender.sendMessage(plugin.getConfigManager().getMessage("parkour-reloaded"));
@@ -385,7 +388,7 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
                 completions.add("rt");
             }
             if (sender.hasPermission("shparkour.admin.top")) completions.add("top");
-            if (sender.hasPermission("shparkour.admin.endless")) completions.add("endless");
+            if (CommandesInfini.peutAdministrer(sender)) completions.add("endless");
             return completions.stream().filter(s -> s.startsWith(currentArg)).collect(Collectors.toList());
         }
 

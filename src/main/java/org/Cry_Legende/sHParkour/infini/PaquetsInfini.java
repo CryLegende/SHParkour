@@ -23,6 +23,9 @@ public final class PaquetsInfini extends PacketListenerAbstract {
 
     private final ManagerInfini manager;
     private final Logger log;
+    private static final int ERREURS_MAX = 20;
+
+    private final java.util.concurrent.atomic.AtomicInteger erreurs = new java.util.concurrent.atomic.AtomicInteger();
     private volatile boolean coupe;
 
     public PaquetsInfini(ManagerInfini manager, Logger log) {
@@ -95,10 +98,16 @@ public final class PaquetsInfini extends PacketListenerAbstract {
                 }
             }
         } catch (Throwable e) {
-            // PacketEvents ne comprend plus ces paquets (mise à jour de Minecraft) : plus de réécriture, le renvoi des blocs toutes les
-            // deux secondes reste. Un seul message.
-            coupe = true;
-            log.warning("Mode infini : lecture des paquets de blocs impossible (" + e + "), les blocs sont seulement renvoyés toutes les deux secondes.");
+            // Un paquet qu'on ne sait pas lire est laissé tel quel. Si PacketEvents ne comprend plus ces paquets (mise à jour de
+            // Minecraft), la réécriture s'arrête après quelques erreurs : le renvoi des blocs toutes les deux secondes reste.
+            int n = erreurs.incrementAndGet();
+            if (n == 1) {
+                log.warning("Mode infini : paquet de blocs illisible (" + e + ").");
+            }
+            if (n >= ERREURS_MAX) {
+                coupe = true;
+                log.warning("Mode infini : lecture des paquets de blocs coupée après " + n + " erreurs, les blocs sont seulement renvoyés toutes les deux secondes.");
+            }
         }
     }
 }

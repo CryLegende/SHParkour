@@ -87,23 +87,23 @@ Des blocs qui apparaissent l'un après l'autre devant le joueur, à l'infini : c
 **Ce que le serveur ne sait pas, la partie le contrôle.** Le serveur ne voit pas ces blocs, donc il laisse un joueur « marcher sur de l'air ». La partie vérifie elle-même :
 - un saut compte quand le joueur est sur le bloc visé (à `controle.distance-validation` du centre, à hauteur du dessus) et pas moins de `controle.delai-min-saut-ticks` après le précédent ;
 - la chute (sous le bloc actuel) et la sortie par le haut mettent fin à la partie ;
-- en l'air plus de `controle.vol-secondes`, ou à hauteur du dessus d'un bloc mais loin de tous : vol, la partie s'arrête ; le vol déclaré, les élytres, un passager, une téléportation de plus de `controle.distance-teleportation` blocs ou vers un autre monde aussi ;
+- hors de tout bloc plus de `controle.vol-secondes`, ou `controle.vol-a-plat-deplacements` déplacements d'affilée hors de tout bloc exactement à la même hauteur (un joueur qui saute ou tombe change de hauteur à chaque pas) : vol, la partie s'arrête ; le vol déclaré, les élytres, un passager, une téléportation de plus de `controle.distance-teleportation` blocs ou vers un autre monde aussi ;
 - l'inactivité (`inactivite-secondes`) ; les effets de vitesse, de saut, de lévitation et de chute lente sont retirés.
 
 **Les clics ne les effacent pas.** Tout paquet de changement de bloc que le serveur envoie au joueur sur une position de ses blocs (réponse à un clic, bloc posé à côté, autre plugin) est réécrit à l'envoi avec son bloc (`infini/PaquetsInfini`) ; un clic de casse ou de pose fait renvoyer les blocs au tick suivant, et ils sont de toute façon renvoyés toutes les deux secondes. Casse, pose et seau sont refusés pendant la partie.
 
 **Pendant la partie** : pas de dégât de chute, la faim ne descend pas sous 7, le joueur ne lâche rien et ne bouge pas d'objet dans son inventaire. Les autres plugins de vol et de double saut se mettent en retrait (marque `shparkour.active`, comme dans un parcours).
 
-**Scores.** Le meilleur score de chaque joueur, par zone, avec la durée de la partie, est gardé dans `playerdata.yml`, ainsi que le nombre de parties commencées. Chaque partie de plus d'un saut est écrite en console (joueur, score, zone, durée, raison). Le classement trie par score, puis par date du record.
+**Scores.** Le meilleur score de chaque joueur, par zone, avec la durée de la partie, est gardé dans `playerdata.yml`, ainsi que le nombre de parties commencées. Chaque partie d'au moins un saut est écrite en console (joueur, score, zone, durée, raison). Le classement trie par score, puis par date du record.
 
-**Récompenses** (`infini.recompenses` de `config.yml`) : un message et des commandes tous les N sauts (`paliers`), à un score précis (`scores`, `premiere-fois`), quand le score dépasse celui du premier du classement (`record-serveur`), au début et à la fin d'une partie. Variables `{player}`, `{score}`, `{record}`, `{zone}` ; une commande qui commence par `[p]` est jouée par le joueur.
+**Récompenses** (`infini.recompenses` de `config.yml`) : un message et des commandes tous les N sauts (`paliers`), à un score précis (`scores`, `premiere-fois`), quand le score dépasse celui du premier du classement (`record-serveur`), au début et à la fin d'une partie ; `moment: fin` joue les commandes à la fin de la partie. Variables `{player}`, `{score}`, `{record}`, `{zone}` ; une commande qui commence par `[p]` est jouée par le joueur.
 
 **Placeholders** (la zone est facultative : sans elle, toutes les zones) :
 
 | Placeholder | Valeur |
 |---|---|
 | `%shparkour_infini_top_<n>_name%`, `_score%`, `_time%` | n-ième du classement : pseudo, score, durée de sa meilleure partie (`2m 5s`) |
-| `%shparkour_infini_<zone>_top_<n>_name%` | le même, dans une zone |
+| `%shparkour_infini_<zone>_top_<n>_name%`, `_score%`, `_time%` | le même, dans une zone |
 | `%shparkour_infini_best%`, `%shparkour_infini_<zone>_best%` | meilleur score du joueur |
 | `%shparkour_infini_rank%`, `%shparkour_infini_<zone>_rank%` | sa place au classement |
 | `%shparkour_infini_games%` | parties commencées |
@@ -125,10 +125,10 @@ Vol, téléportation, ender pearls, effets (vitesse, saut, lévitation, chute le
 | `/parkour create <nom>` | `/shpk create <nom>`, `/shparkour create <nom>` | Crée un parcours. | `shparkour.admin.create` |
 | `/parkour delete <nom>` | `/shpk delete <nom>`, `/shparkour delete <nom>` | Supprime un parcours. | `shparkour.admin.delete` |
 | `/parkour setup <nom> <option>` | `/shpk setup <nom> <option>`, `/shparkour setup <nom> <option>` | `setstart`, `setend`, `addcheckpoint`, `editcheckpoint`, `deletecheckpoint`, `setrespawn`, `setendspawn`, `setname`. | `shparkour.admin.setup` |
-| `/parkour reload` | `/shpk reload`, `/shparkour reload` | Recharge `config.yml`, `messages.yml` et les parcours (médailles comprises). Un fichier qui n'est pas du YAML valide n'est pas appliqué : rien n'est rechargé et le fichier est nommé. | `shparkour.admin.reload` |
+| `/parkour reload` | `/shpk reload`, `/shparkour reload` | Recharge `config.yml`, `messages.yml`, `infini.yml` et les parcours (médailles comprises). Un fichier qui n'est pas du YAML valide n'est pas appliqué : rien n'est rechargé et le fichier est nommé. | `shparkour.admin.reload` |
 | `/parkour resettime <parcours> <pseudo\|uuid>` | `/shpk resettime <parcours> <pseudo\|uuid>`, `/shparkour resettime <parcours> <pseudo\|uuid>`, `/parkour rt <parcours> <pseudo\|uuid>` | Retire le meilleur temps d'un joueur, connecté ou non. Le parcours reste « terminé » : la récompense de première fois n'est pas redonnée. | `shparkour.admin.resettime` |
 | `/parkour top <parcours> [page]` | `/shpk top <parcours> [page]`, `/shparkour top <parcours> [page]` | Classement complet avec la date de chaque record. | `shparkour.admin.top` |
-| `/parkour endless zone <nom> <create\|pos1\|pos2\|chute\|difficulte <d>\|max <n>\|remove\|info>` | `/shpk endless ...`, `/shparkour endless ...` | Crée et règle une zone du mode infini à la position du staff : `create` la pose, `pos1` et `pos2` règlent ses coins, `chute` le point de retour. | `shparkour.admin.endless.zone` |
+| `/parkour endless zone <nom> <create\|pos1\|pos2\|fall\|difficulty <d>\|max <n>\|remove\|info>` | `/shpk endless ...`, `/shparkour endless ...` | Crée et règle une zone du mode infini à la position du staff : `create` la pose, `pos1` et `pos2` règlent ses coins, `fall` le point de retour. | `shparkour.admin.endless.zone` |
 | `/parkour endless portal <nom> <add [zone]\|remove>` | `/shpk endless portal ...` | Pose ou retire un portail à la position du staff. | `shparkour.admin.endless.portal` |
 | `/parkour endless start <joueur> [zone]` | `/shpk endless start ...` | Lance une partie à un joueur. | `shparkour.admin.endless.start` |
 | `/parkour endless stop <joueur>` | `/shpk endless stop ...` | Arrête la partie d'un joueur. | `shparkour.admin.endless.stop` |
@@ -150,8 +150,8 @@ Le pseudo de `resettime` est cherché dans les données du plugin (pas de requê
 | `shparkour.admin.bypass.commands` | Permet à un administrateur d'utiliser des commandes normalement bloquées pendant un parkour. | `op` |
 | `shparkour.admin.resettime` | Permet de retirer le temps d'un joueur d'un parcours (classements compris). | `op` |
 | `shparkour.admin.top` | Permet de consulter le classement complet d'un parcours avec /parkour top. | `op` |
-| `shparkour.admin.endless` | Permet d'utiliser /parkour endless (zones, portails, parties, scores du mode infini). | `op` |
-| `shparkour.admin.endless.zone`, `.portal`, `.start`, `.stop`, `.reset`, `.top` | Une sous-commande de /parkour endless chacune. | `op` |
+| `shparkour.admin.endless` | Toutes les sous-commandes de /parkour endless (zones, portails, parties, scores du mode infini). | `op` |
+| `shparkour.admin.endless.zone`, `.portal`, `.start`, `.stop`, `.reset`, `.top` | Une sous-commande de /parkour endless chacune (`list` demande `.top`). | `op` |
 | `shparkour.endless` | Permet de jouer au mode infini (/jumpsecret, portails). | `true` |
 
 ## Configuration

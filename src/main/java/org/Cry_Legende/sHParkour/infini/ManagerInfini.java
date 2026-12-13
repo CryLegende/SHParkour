@@ -43,9 +43,9 @@ public final class ManagerInfini {
     private static final String ENTETE = String.join("\n",
         "# Zones et portails du mode infini. Les réglages (blocs, écarts, sons, récompenses...) sont dans config.yml, section infini.",
         "#",
-        "# zones.<nom> : monde, pos1 et pos2 (coins du volume où les blocs apparaissent, [x, y, z]), chute (où le joueur revient à la",
+        "# zones.<nom> : monde, pos1 et pos2 (coins du volume où les blocs apparaissent, avec x, y et z), chute (où le joueur revient à la",
         "#   fin : monde;x;y;z;yaw;pitch), difficulte (facile, moyen, difficile, expert, progressive), max-joueurs (0 : sans limite).",
-        "# portails.<nom> : monde, position ([x, y, z], la case où il faut entrer), zone (vide : la zone la moins occupée).",
+        "# portails.<nom> : monde, position (x, y et z de la case où il faut entrer), zone (vide : la zone la moins occupée).",
         "#",
         "# Fichier écrit par /parkour endless ; /parkour reload le relit.",
         "");
@@ -117,8 +117,8 @@ public final class ManagerInfini {
             return null;
         }
         String monde = s.getString("monde");
-        Bloc coin1 = lireBloc(s.getIntegerList("pos1"));
-        Bloc coin2 = lireBloc(s.getIntegerList("pos2"));
+        Bloc coin1 = lireBloc(s.getConfigurationSection("pos1"));
+        Bloc coin2 = lireBloc(s.getConfigurationSection("pos2"));
         if (monde == null || monde.isBlank() || coin1 == null || coin2 == null) {
             plugin.getLogger().warning("infini.yml, zone '" + nom + "' : monde, pos1 et pos2 sont obligatoires, zone ignorée.");
             return null;
@@ -138,7 +138,7 @@ public final class ManagerInfini {
             return null;
         }
         String monde = s.getString("monde");
-        Bloc position = lireBloc(s.getIntegerList("position"));
+        Bloc position = lireBloc(s.getConfigurationSection("position"));
         if (monde == null || monde.isBlank() || position == null) {
             plugin.getLogger().warning("infini.yml, portail '" + nom + "' : monde et position sont obligatoires, portail ignoré.");
             return null;
@@ -151,8 +151,8 @@ public final class ManagerInfini {
         return new Portail(nom, monde, position, zone);
     }
 
-    private static Bloc lireBloc(List<Integer> l) {
-        return l.size() == 3 ? new Bloc(l.get(0), l.get(1), l.get(2)) : null;
+    private static Bloc lireBloc(ConfigurationSection s) {
+        return s != null && s.isInt("x") && s.isInt("y") && s.isInt("z") ? new Bloc(s.getInt("x"), s.getInt("y"), s.getInt("z")) : null;
     }
 
     private void appliquer(Map<String, Zone> nouvelles, Map<String, Portail> nouveaux) {
@@ -171,41 +171,41 @@ public final class ManagerInfini {
 
     /** Écrit infini.yml (zones puis portails) : fichier temporaire puis renommage. */
     private void enregistrer(Map<String, Zone> zs, Map<String, Portail> ps) {
-        YamlConfiguration yaml = new YamlConfiguration();
-        List<String> ordre = new ArrayList<>(zs.keySet());
-        for (String nom : ordre) {
-            Zone z = zs.get(nom);
+        YamlConfiguration zones = new YamlConfiguration();
+        for (Zone z : zs.values()) {
             String base = "zones." + z.nom();
-            yaml.set(base + ".monde", z.monde());
-            yaml.set(base + ".pos1", List.of(z.coin1().x(), z.coin1().y(), z.coin1().z()));
-            yaml.set(base + ".pos2", List.of(z.coin2().x(), z.coin2().y(), z.coin2().z()));
+            zones.set(base + ".monde", z.monde());
+            ecrireBloc(zones, base + ".pos1", z.coin1());
+            ecrireBloc(zones, base + ".pos2", z.coin2());
             if (z.chute() != null) {
-                yaml.set(base + ".chute", z.chute());
+                zones.set(base + ".chute", z.chute());
             }
-            yaml.set(base + ".difficulte", z.difficulte().nom());
-            yaml.set(base + ".max-joueurs", z.maxJoueurs());
+            zones.set(base + ".difficulte", z.difficulte().nom());
+            zones.set(base + ".max-joueurs", z.maxJoueurs());
         }
-        if (zs.isEmpty()) {
-            yaml.set("zones", new HashMap<String, Object>());
-        }
+        YamlConfiguration portails = new YamlConfiguration();
         for (Portail p : ps.values()) {
             String base = "portails." + p.nom();
-            yaml.set(base + ".monde", p.monde());
-            yaml.set(base + ".position", List.of(p.position().x(), p.position().y(), p.position().z()));
-            yaml.set(base + ".zone", p.zone());
+            portails.set(base + ".monde", p.monde());
+            ecrireBloc(portails, base + ".position", p.position());
+            portails.set(base + ".zone", p.zone());
         }
-        if (ps.isEmpty()) {
-            yaml.set("portails", new HashMap<String, Object>());
-        }
+        String texte = ENTETE + (zs.isEmpty() ? "zones:\n" : zones.saveToString()) + (ps.isEmpty() ? "portails:\n" : portails.saveToString());
         synchronized (ecriture) {
             try {
                 File tmp = new File(fichier.getParentFile(), fichier.getName() + ".tmp");
-                Files.writeString(tmp.toPath(), ENTETE + yaml.saveToString(), StandardCharsets.UTF_8);
+                Files.writeString(tmp.toPath(), texte, StandardCharsets.UTF_8);
                 Files.move(tmp.toPath(), fichier.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (IOException e) {
                 plugin.getLogger().log(Level.SEVERE, "Impossible d'écrire infini.yml", e);
             }
         }
+    }
+
+    private static void ecrireBloc(YamlConfiguration yaml, String chemin, Bloc b) {
+        yaml.set(chemin + ".x", b.x());
+        yaml.set(chemin + ".y", b.y());
+        yaml.set(chemin + ".z", b.z());
     }
 
     // ------------------------------------------------------------------ zones et portails

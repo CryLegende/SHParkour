@@ -1,9 +1,9 @@
 # Zones et portails du mode infini. Les réglages (blocs, écarts, sons, récompenses...) sont dans config.yml, section infini.
 #
-# zones.<nom> : monde, pos1 et pos2 (coins du volume où les blocs apparaissent, [x, y, z]), chute (où le joueur revient à la
+# zones.<nom> : monde, pos1 et pos2 (coins du volume où les blocs apparaissent, avec x, y et z), chute (où le joueur revient à la
 #   fin : monde;x;y;z;yaw;pitch), difficulte (facile, moyen, difficile, expert, progressive), max-joueurs (0 : sans limite).
-# portails.<nom> : monde, position ([x, y, z], la case où il faut entrer), zone (vide : la zone la moins occupée).
+# portails.<nom> : monde, position (x, y et z de la case où il faut entrer), zone (vide : la zone la moins occupée).
 #
 # Fichier écrit par /parkour endless ; /parkour reload le relit.
-zones: {}
-portails: {}
+zones:
+portails:

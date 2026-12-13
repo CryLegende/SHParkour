@@ -45,6 +45,9 @@ public final class ReglesInfini {
     private final long volNanos;
     private final double distanceTeleportation;
     private final long renvoiNanos;
+    private final long installationNanos;
+    private final int distanceAutres;
+    private final int platDeplacements;
 
     public ReglesInfini(ConfigurationSection s, Logger log) {
         actif = s.getBoolean("actif", true);
@@ -89,6 +92,9 @@ public final class ReglesInfini {
         volNanos = (long) (Math.max(0.5, s.getDouble("controle.vol-secondes", 2.0)) * 1_000_000_000L);
         distanceTeleportation = Math.max(1.0, s.getDouble("controle.distance-teleportation", 10.0));
         renvoiNanos = (long) (Math.max(0.5, s.getDouble("controle.renvoi-des-blocs-secondes", 2.0)) * 1_000_000_000L);
+        installationNanos = (long) (Math.max(1.0, s.getDouble("controle.installation-secondes", 3.0)) * 1_000_000_000L);
+        distanceAutres = Math.max(0, s.getInt("distance-autres-joueurs", 7));
+        platDeplacements = Math.max(0, s.getInt("controle.vol-a-plat-deplacements", 4));
     }
 
     private static Ecart ecart(ConfigurationSection s, String chemin, int min, int max) {
@@ -210,5 +216,20 @@ public final class ReglesInfini {
 
     public long renvoiNanos() {
         return renvoiNanos;
+    }
+
+    /** Temps laissé au client pour recevoir le morceau de monde du premier bloc avant d'abandonner le départ. */
+    public long installationNanos() {
+        return installationNanos;
+    }
+
+    /** Distance (blocs) en dessous de laquelle un nouveau bloc s'éloigne des blocs d'un autre joueur de la zone. */
+    public int distanceAutres() {
+        return distanceAutres;
+    }
+
+    /** Nombre de déplacements d'affilée, hors de tout bloc, sans variation de hauteur, qui font arrêter la partie (0 : pas de contrôle). */
+    public int platDeplacements() {
+        return platDeplacements;
     }
 }

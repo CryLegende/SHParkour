@@ -25,8 +25,6 @@ import java.util.stream.Collectors;
  */
 public final class CommandesInfini implements CommandExecutor, TabCompleter {
 
-    private static final int PAGE = 10;
-
     private final SHParkour plugin;
     private final ManagerInfini manager;
 
@@ -125,9 +123,26 @@ public final class CommandesInfini implements CommandExecutor, TabCompleter {
 
     // ------------------------------------------------------------------ /parkour endless
 
+    /** Les sous-commandes de /parkour endless et leur permission (shparkour.admin.endless.<sous-commande> ; « list » demande « top »). */
+    private static final java.util.Map<String, String> DROITS = java.util.Map.of("zone", "zone", "portal", "portal", "start", "start",
+        "stop", "stop", "reset", "reset", "top", "top", "list", "top");
+
+    /** Vrai si l'expéditeur peut utiliser au moins une sous-commande de /parkour endless. */
+    public static boolean peutAdministrer(CommandSender sender) {
+        if (sender.hasPermission("shparkour.admin.endless")) {
+            return true;
+        }
+        for (String sous : DROITS.values()) {
+            if (sender.hasPermission("shparkour.admin.endless." + sous)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** {@code args} : ce qui suit « endless ». */
     public void admin(CommandSender sender, String[] args) {
-        if (!sender.hasPermission("shparkour.admin.endless")) {
+        if (!peutAdministrer(sender)) {
             dire(sender, "no-permission");
             return;
         }
@@ -143,6 +158,9 @@ public final class CommandesInfini implements CommandExecutor, TabCompleter {
             case "reset" -> adminReset(sender, args);
             case "top" -> adminTop(sender, args);
             case "list" -> {
+                if (!droit(sender, "top")) {
+                    return;
+                }
                 if (args.length == 1) {
                     afficherListe(sender);
                     for (PartieInfinie p : manager.parties()) {
@@ -226,7 +244,7 @@ public final class CommandesInfini implements CommandExecutor, TabCompleter {
                 }
                 dire(sender, "infini.admin.coin-defini", "{zone}", nom, "{coin}", action);
             }
-            case "chute" -> {
+            case "fall" -> {
                 if (!(sender instanceof Player joueur)) {
                     dire(sender, "player-only");
                     return;
@@ -234,7 +252,7 @@ public final class CommandesInfini implements CommandExecutor, TabCompleter {
                 manager.definirZone(zone.avecChute(LocationUtil.serialize(joueur.getLocation())));
                 dire(sender, "infini.admin.chute-definie", "{zone}", nom);
             }
-            case "difficulte" -> {
+            case "difficulty" -> {
                 Difficulte d = args.length > 3 ? Difficulte.lire(args[3]) : null;
                 if (d == null) {
                     dire(sender, "infini.admin.usage-difficulte");
@@ -402,7 +420,7 @@ public final class CommandesInfini implements CommandExecutor, TabCompleter {
                 zone = args[i];
             }
         }
-        afficherTop(sender, zone, page, PAGE, true);
+        afficherTop(sender, zone, page, manager.regles().topAffiches(), true);
     }
 
     // ------------------------------------------------------------------ complétion
@@ -423,11 +441,17 @@ public final class CommandesInfini implements CommandExecutor, TabCompleter {
     }
 
     public List<String> completerAdmin(CommandSender sender, String[] args) {
-        if (!sender.hasPermission("shparkour.admin.endless")) {
+        if (!peutAdministrer(sender)) {
             return List.of();
         }
         if (args.length == 1) {
-            return filtrer(List.of("zone", "portal", "start", "stop", "reset", "top", "list"), args[0]);
+            List<String> permises = new ArrayList<>();
+            for (String sous : List.of("zone", "portal", "start", "stop", "reset", "top", "list")) {
+                if (sender.hasPermission("shparkour.admin.endless") || sender.hasPermission("shparkour.admin.endless." + DROITS.get(sous))) {
+                    permises.add(sous);
+                }
+            }
+            return filtrer(permises, args[0]);
         }
         String sous = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 2) {
@@ -441,13 +465,13 @@ public final class CommandesInfini implements CommandExecutor, TabCompleter {
         }
         if (args.length == 3) {
             return switch (sous) {
-                case "zone" -> filtrer(List.of("create", "pos1", "pos2", "chute", "difficulte", "max", "remove", "info"), args[2]);
+                case "zone" -> filtrer(List.of("create", "pos1", "pos2", "fall", "difficulty", "max", "remove", "info"), args[2]);
                 case "portal" -> filtrer(List.of("add", "remove"), args[2]);
                 case "start", "reset" -> filtrer(noms(), args[2]);
                 default -> List.of();
             };
         }
-        if (args.length == 4 && sous.equals("zone") && args[2].equalsIgnoreCase("difficulte")) {
+        if (args.length == 4 && sous.equals("zone") && args[2].equalsIgnoreCase("difficulty")) {
             return filtrer(List.of("facile", "moyen", "difficile", "expert", "progressive"), args[3]);
         }
         if (args.length == 4 && sous.equals("portal") && args[2].equalsIgnoreCase("add")) {

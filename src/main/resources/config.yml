@@ -27,9 +27,9 @@
 # Autre permission : shparkour.admin.bypass.commands (commandes autorisées pendant un parcours ou une partie infinie).
 #
 # Mode infini, commandes du staff (/parkour endless ...), permission shparkour.admin.endless.<sous-commande> :
-#   zone <nom> create|pos1|pos2|chute|difficulte <d>|max <n>|remove|info    Zones (voir infini.yml) : create pose la zone à votre
-#                                            position, pos1 et pos2 règlent les deux coins, chute le point de retour (la
-#                                            position exacte, regard compris). Toujours un joueur pour create, pos1, pos2, chute.
+#   zone <nom> create|pos1|pos2|fall|difficulty <d>|max <n>|remove|info    Zones (voir infini.yml) : create pose la zone à votre
+#                                            position, pos1 et pos2 règlent les deux coins, fall le point de retour (la
+#                                            position exacte, regard compris). Toujours un joueur pour create, pos1, pos2, fall.
 #   portal <nom> add [zone]|remove           Portail : la case où vous êtes lance une partie (zone vide : la moins occupée).
 #   start <joueur> [zone]  /  stop <joueur>  Lance ou arrête la partie d'un joueur.
 #   reset <joueur> [zone]                    Retire le score d'un joueur (une zone, ou toutes).
@@ -134,10 +134,18 @@ infini:
   # Écart entre deux blocs, en blocs (2 = un bloc de vide entre les deux). Le bloc suivant est à cette distance sur X ou Z ; avec
   # un écart de 4 ou moins il peut aussi être un cran plus haut ou plus bas, avec 5 jamais de dénivelé.
   sauts:
-    facile: {min: 2, max: 2}
-    moyen: {min: 2, max: 3}
-    difficile: {min: 3, max: 4}
-    expert: {min: 4, max: 5}
+    facile:
+      min: 2
+      max: 2
+    moyen:
+      min: 2
+      max: 3
+    difficile:
+      min: 3
+      max: 4
+    expert:
+      min: 4
+      max: 5
   # Zone en difficulté « progressive » : facile au début, puis chaque palier à partir de ce score
   progression:
     moyen: 10
@@ -151,6 +159,8 @@ infini:
   choix-du-bloc: chaque
   # Blocs envoyés d'avance après le bloc visé
   blocs-devant: 1
+  # Un nouveau bloc reste à cette distance (blocs) des blocs des autres joueurs de la zone, autant que possible
+  distance-autres-joueurs: 7
 
   # Sons (NONE : aucun) et particules (nombre pour chaque nouveau bloc), pour le joueur seul
   sons:
@@ -163,11 +173,11 @@ infini:
 
   # Secondes sans bouger avant la fin de la partie (0 : jamais)
   inactivite-secondes: 60
-  # Commandes permises pendant une partie, sans « / » ; vide : toutes. /jumpsecret l'est toujours.
-  commandes-autorisees: []
-  # Mondes où on ne peut pas lancer de partie
-  mondes-interdits: []
-  # Lignes de /jumpsecret top
+  # Commandes permises pendant une partie, sans « / » (une par ligne, précédée de « - ») ; aucune : toutes. /jumpsecret l'est toujours.
+  commandes-autorisees:
+  # Mondes où on ne peut pas lancer de partie (un par ligne, précédé de « - »)
+  mondes-interdits:
+  # Lignes de /jumpsecret top et d'une page de /parkour endless top
   top-affiches: 10
 
   # Contrôles : le serveur ne sait pas qu'un joueur marche sur ces blocs, la partie vérifie elle-même
@@ -181,16 +191,22 @@ infini:
     # Le joueur est tombé à plus de ce nombre de blocs sous le bloc où il est, ou sorti à plus de hauteur-au-dessus du plus haut
     chute-sous-le-bloc: 1
     hauteur-au-dessus: 3
-    # Partie arrêtée si le joueur reste en l'air plus longtemps (un saut dure moins d'une seconde)
+    # Partie arrêtée si le joueur reste hors de tout bloc plus longtemps (un saut dure moins d'une seconde)
     vol-secondes: 2.0
+    # Partie arrêtée après ce nombre de déplacements d'affilée hors de tout bloc, tous à la même hauteur (un joueur qui tombe ou
+    # saute change de hauteur à chaque pas ; 0 : pas ce contrôle)
+    vol-a-plat-deplacements: 4
     # Téléportation de plus de cette distance (blocs) ou vers un autre monde : fin de partie
     distance-teleportation: 10.0
     # Les blocs sont renvoyés au joueur toutes les X secondes, au cas où un paquet les aurait effacés
     renvoi-des-blocs-secondes: 2.0
+    # Temps laissé au client, au départ, pour recevoir le morceau de monde du premier bloc (secondes)
+    installation-secondes: 3.0
 
   # Récompenses : un message et des commandes à certains scores. Variables {player} {score} {record} (meilleur score du joueur avant la
   # partie) {zone} ; « [p] » en tête d'une commande : jouée par le joueur, sinon par la console. Une entrée peut limiter à des
-  # zones (zones: [secret]) et exiger une permission (permission: nœud, ou !nœud pour l'interdire).
+  # zones (une liste « zones: » de noms de zones) et exiger une permission (permission: nœud, ou !nœud pour l'interdire). Les commandes
+  # d'une entrée sont une liste (« commandes: » puis une ligne « - » par commande).
   recompenses:
     # immediat : à chaque palier ; fin : les commandes sont jouées à la fin de la partie (les messages restent immédiats)
     moment: immediat
@@ -199,20 +215,20 @@ infini:
       "10":
         message: "&7&l« &e&lSH &8&l» &e{score} &7sauts ! &7Votre record est &e{record}&7."
         message-record: "&7&l« &e&lSH &8&l» &e{score} &7sauts ! &6&lNouveau record !"
-        commandes: []
+        commandes:
     # Au score exact. premiere-fois : seulement si le score dépasse le record du joueur.
     scores:
       "1":
         message: ""
         premiere-fois: true
-        commandes: []
+        commandes:
     # Une fois par partie, quand le score dépasse celui du premier du classement
     record-serveur:
       message: "&8&l« &a&lSH &8&l» &7Vous êtes actuellement premier du classement."
-      commandes: []
+      commandes:
     debut:
       message: ""
-      commandes: []
+      commandes:
     fin:
       message: ""
-      commandes: []
+      commandes:

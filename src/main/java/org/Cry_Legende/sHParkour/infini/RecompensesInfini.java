@@ -5,7 +5,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -97,11 +96,6 @@ public final class RecompensesInfini {
         }
     }
 
-    /** Les commandes de fin de partie se jouent à la fin plutôt que tout de suite. */
-    public boolean immediat() {
-        return immediat;
-    }
-
     /** Début de partie. */
     public void debut(Player joueur, Zone zone, int record, List<String> aLaFin) {
         appliquer(debut, joueur, zone, 0, record, false, aLaFin);
@@ -190,10 +184,5 @@ public final class RecompensesInfini {
         } catch (RuntimeException e) {
             log.log(Level.WARNING, "Mode infini : la commande '" + c + "' de " + joueur.getName() + " a échoué, la suite continue", e);
         }
-    }
-
-    /** Copie modifiable de la liste des commandes d'une entrée de fin de partie. */
-    public static List<String> liste() {
-        return new ArrayList<>();
     }
 }

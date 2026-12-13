@@ -12,7 +12,7 @@ import java.util.function.Predicate;
  * de vide), au même niveau, un cran plus haut ou un cran plus bas ; jamais deux montées de suite, ni de dénivelé au-delà de
  * quatre blocs d'écart. Chaque candidat reçoit une note : l'un des six blocs au-dessus et en dessous doit être libre, la direction
  * où regarde le joueur est tirée au sort un peu plus rarement que les côtés, le demi-tour est le moins probable, on s'éloigne des
- * parois de la zone et des blocs des autres joueurs. Le meilleur candidat gagne, au hasard entre égaux.
+ * parois de la zone et des blocs des autres joueurs (à {@code distance-autres-joueurs} blocs au moins, autant que possible). Le meilleur candidat gagne, au hasard entre égaux.
  * <p>
  * Pur calcul : le monde est lu par {@code libre}, le hasard est passé en paramètre (tests).
  */
@@ -23,7 +23,7 @@ public final class GenerateurSauts {
 
     /** Ce dont le calcul a besoin pour choisir le bloc qui suit {@code depuis}. */
     public record Contexte(Zone zone, Bloc depuis, Bloc avant, float yaw, int score, Difficulte difficulte,
-                           ReglesInfini.Ecart[] ecarts, int[] departs, List<Bloc> autres, Predicate<Bloc> libre, Random hasard) {
+                           ReglesInfini.Ecart[] ecarts, int[] departs, List<Bloc> autres, int distanceAutres, Predicate<Bloc> libre, Random hasard) {
     }
 
     /** Un bloc candidat et sa note ; une note négative veut dire qu'un bloc réel gêne ou que le bloc sort de la zone. */
@@ -118,7 +118,7 @@ public final class GenerateurSauts {
             for (Bloc autre : c.autres()) {
                 plusProche = Math.min(plusProche, bloc.distance(autre));
             }
-            long penalite = 7 - Math.round(plusProche);
+            long penalite = c.distanceAutres() - Math.round(plusProche);
             if (penalite > 0) {
                 note -= (int) penalite;
             }

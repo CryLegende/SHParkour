@@ -22,7 +22,7 @@ class GenerateurSautsTest {
 
     private static GenerateurSauts.Choix pas(Bloc depuis, Bloc avant, int score, Difficulte d, Random hasard, java.util.function.Predicate<Bloc> libre,
                                             List<Bloc> autres, float yaw) {
-        return GenerateurSauts.suivant(new GenerateurSauts.Contexte(ZONE, depuis, avant, yaw, score, d, ECARTS, DEPARTS, autres, libre, hasard));
+        return GenerateurSauts.suivant(new GenerateurSauts.Contexte(ZONE, depuis, avant, yaw, score, d, ECARTS, DEPARTS, autres, 7, libre, hasard));
     }
 
     @Test

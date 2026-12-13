@@ -7,6 +7,7 @@ import org.Cry_Legende.sHParkour.SHParkour;
 import org.Cry_Legende.sHParkour.managers.ConfigManager;
 import org.Cry_Legende.sHParkour.managers.ParkourManager;
 import org.Cry_Legende.sHParkour.managers.PlayerDataManager;
+import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
@@ -36,8 +37,9 @@ import java.util.function.Predicate;
  *   <li>tout paquet de correction du serveur qui vise un de ces blocs (clic, pose, casse, mise à jour d'un autre plugin) est
  *   réécrit à l'envoi avec le bloc du joueur ({@link PaquetsInfini}), et les blocs sont renvoyés toutes les deux secondes ;</li>
  *   <li>le serveur ne vérifie pas qu'un joueur « marche sur de l'air » : la partie contrôle elle-même la chute, le vol (en l'air
- *   trop longtemps, ou au sol sans bloc sous les pieds), la téléportation, le passager, et ne compte un saut que si le joueur est
- *   sur le bloc visé, pas avant {@code controle.delai-min-saut-ticks} après le précédent.</li>
+ *   trop longtemps, ou plusieurs déplacements d'affilée hors de tout bloc sans la moindre variation de hauteur), la téléportation,
+ *   le passager, et ne compte un saut que si le joueur est sur le bloc visé, pas avant {@code controle.delai-min-saut-ticks} après
+ *   le précédent. Un client truqué qui varie sa hauteur à chaque pas échappe à ces contrôles : la console garde chaque partie.</li>
  * </ul>
  * Les champs modifiés par les événements du joueur (déplacement) et par sa tâche sont sur son fil ; ce que les autres lisent
  * (blocs visibles, score) est {@code volatile} ou concurrent.
@@ -75,7 +77,6 @@ public final class PartieInfinie {
     private record Fantome(Bloc bloc, BlockData donnees, int etat) {
     }
 
-    private static final long INSTALLATION_MAX_NANOS = 3_000_000_000L;
 
     private final SHParkour plugin;
     private final ManagerInfini manager;
@@ -94,6 +95,8 @@ public final class PartieInfinie {
     private Bloc dernier;
     private Bloc avantDernier;
     private final ConcurrentHashMap<Long, Fantome> fantomes = new ConcurrentHashMap<>();
+    /** Blocs déjà envoyés au joueur : un bloc n'est envoyé que quand le client a reçu son morceau de monde. */
+    private final Set<Long> envoyes = ConcurrentHashMap.newKeySet();
     private volatile List<Bloc> visibles = List.of();
     private volatile Etat etat = Etat.INSTALLATION;
     private volatile int score;
@@ -107,6 +110,8 @@ public final class PartieInfinie {
 
     // Réservés au fil du joueur
     private long enAirDepuis;
+    private double derniereHauteur = Double.NaN;
+    private int platCompte;
     private long dernierRenvoi = System.nanoTime();
     private int tics;
 
@@ -151,11 +156,6 @@ public final class PartieInfinie {
     Integer etatVu(long cle) {
         Fantome f = fantomes.get(cle);
         return f == null ? null : f.etat();
-    }
-
-    /** Vrai si la position est un bloc de ce joueur. */
-    boolean aBloc(int x, int y, int z) {
-        return fantomes.containsKey(Bloc.cle(x, y, z));
     }
 
     boolean enCours() {
@@ -226,7 +226,7 @@ public final class PartieInfinie {
     private Bloc choisir(Bloc depuis, Bloc avant, float yaw, int scoreAtteint, Predicate<Bloc> libre) {
         List<Bloc> autres = manager.blocsDesAutres(zone, uuid);
         GenerateurSauts.Contexte c = new GenerateurSauts.Contexte(zone, depuis, avant, yaw, scoreAtteint, zone.difficulte(),
-            regles.ecarts(), regles.departs(), autres, libre, hasard);
+            regles.ecarts(), regles.departs(), autres, regles.distanceAutres(), libre, hasard);
         return GenerateurSauts.suivant(c).bloc();
     }
 
@@ -239,19 +239,21 @@ public final class PartieInfinie {
         fantomes.put(b.cle(), new Fantome(b, donnees, SpigotConversionUtil.fromBukkitBlockData(donnees).getGlobalId()));
     }
 
-    /** Envoie les blocs dès que le client a reçu tous les morceaux de monde où ils se trouvent. */
+    /**
+     * Le premier bloc est envoyé dès que le client a reçu son morceau de monde (celui où le joueur arrive) : la partie commence,
+     * les autres blocs suivent un à un quand leur morceau est arrivé. Avant, le client ne fait pas tomber le joueur : il ne
+     * simule pas un monde qu'il n'a pas reçu.
+     */
     private void installerSiPret() {
         if (etat != Etat.INSTALLATION) {
             return;
         }
-        Set<Long> morceaux = new HashSet<>();
-        for (Fantome f : fantomes.values()) {
-            morceaux.add(org.bukkit.Chunk.getChunkKey(f.bloc().x() >> 4, f.bloc().z() >> 4));
+        Bloc premier;
+        synchronized (this) {
+            premier = blocs.peekFirst();
         }
-        for (long morceau : morceaux) {
-            if (!joueur.isChunkSent(morceau)) {
-                return;
-            }
+        if (premier == null || !joueur.isChunkSent(Chunk.getChunkKey(premier.x() >> 4, premier.z() >> 4))) {
+            return;
         }
         envoyerTout();
         dernierRenvoi = System.nanoTime();
@@ -270,14 +272,31 @@ public final class PartieInfinie {
 
     // ------------------------------------------------------------------ envoi des blocs
 
+    /** Envoie (ou renvoie) chaque bloc dont le morceau de monde est chez le client. */
     private void envoyerTout() {
         for (Fantome f : fantomes.values()) {
             envoyer(f);
         }
     }
 
+    /** Les blocs dont le morceau de monde vient d'arriver chez le client et qui ne lui ont pas encore été envoyés. */
+    private void envoyerLesAttendus() {
+        if (envoyes.size() >= fantomes.size()) {
+            return;
+        }
+        for (Fantome f : fantomes.values()) {
+            if (!envoyes.contains(f.bloc().cle())) {
+                envoyer(f);
+            }
+        }
+    }
+
     private void envoyer(Fantome f) {
-        joueur.sendBlockChange(new Location(monde, f.bloc().x(), f.bloc().y(), f.bloc().z()), f.donnees());
+        Bloc b = f.bloc();
+        if (joueur.isChunkSent(Chunk.getChunkKey(b.x() >> 4, b.z() >> 4))) {
+            joueur.sendBlockChange(new Location(monde, b.x(), b.y(), b.z()), f.donnees());
+            envoyes.add(b.cle());
+        }
     }
 
     /** Remet chez le joueur l'état réel du monde à cette position. */
@@ -309,13 +328,31 @@ public final class PartieInfinie {
 
     // ------------------------------------------------------------------ pendant la partie
 
-    /** Appelé à chaque déplacement du joueur (fil du joueur). */
-    void bouge(Location vers) {
+    /** Appelé à chaque déplacement ou changement de regard du joueur (fil du joueur). */
+    void bouge(Location de, Location vers) {
         if (etat != Etat.ACTIVE) {
             return;
         }
         long maintenant = System.nanoTime();
         dernierMouvement = maintenant;
+        if (de.getX() != vers.getX() || de.getY() != vers.getY() || de.getZ() != vers.getZ()) {
+            if (surUnBloc(vers)) {
+                enAirDepuis = 0;
+                platCompte = 0;
+            } else if (regles.platDeplacements() > 0 && Math.abs(vers.getY() - derniereHauteur) < 0.0015) {
+                // Hors de tout bloc, la hauteur d'un joueur change à chaque pas (gravité) : plusieurs pas à la même hauteur, c'est
+                // de l'air solide pour un client truqué
+                if (++platCompte >= regles.platDeplacements() && !surUnVraiBloc(vers)) {
+                    plugin.getLogger().info(joueur.getName() + " : " + platCompte + " déplacements d'affilée hors des blocs à la même hauteur (y="
+                        + vers.getY() + ", blocs " + visibles + "), partie arrêtée");
+                    terminer(Fin.VOL);
+                    return;
+                }
+            } else {
+                platCompte = 0;
+            }
+            derniereHauteur = vers.getY();
+        }
         if (joueur.isInsideVehicle()) {
             terminer(Fin.PORTE);
             return;
@@ -360,6 +397,7 @@ public final class PartieInfinie {
             Bloc ancien = blocs.pollFirst();
             if (ancien != null) {
                 fantomes.remove(ancien.cle());
+                envoyes.remove(ancien.cle());
                 restaurer(ancien);
             }
             Set<Long> propres = fantomes.keySet();
@@ -440,12 +478,13 @@ public final class PartieInfinie {
         }
         if (e == Etat.INSTALLATION) {
             installerSiPret();
-            if (etat == Etat.INSTALLATION && System.nanoTime() - debutNanos > INSTALLATION_MAX_NANOS) {
+            if (etat == Etat.INSTALLATION && System.nanoTime() - debutNanos > regles.installationNanos()) {
                 terminer(Fin.ERREUR);
             }
             return;
         }
         long maintenant = System.nanoTime();
+        envoyerLesAttendus();
         // À chaque tick : un joueur qui saute sans cesse ne touche son bloc qu'un tick sur douze
         if (controlerAir(maintenant)) {
             return;
@@ -609,7 +648,9 @@ public final class PartieInfinie {
             if (fin.raison != null) {
                 joueur.sendMessage(messages.getMessage("infini.fin") + messages.getText("infini.raisons." + fin.raison));
             }
-            joueur.sendMessage(messages.getMessage("infini.chute").replace("{score}", String.valueOf(s)));
+            // Une partie arrêtée par le joueur, par le staff ou par le plugin n'est pas une chute
+            joueur.sendMessage(messages.getMessage(fin == Fin.ARRET || fin == Fin.PLUGIN ? "infini.arret" : "infini.chute")
+                .replace("{score}", String.valueOf(s)));
             if (resultat.record() && resultat.ancien() > 0) {
                 joueur.sendMessage(messages.getMessage("infini.record").replace("{ancien}", String.valueOf(resultat.ancien())));
             }

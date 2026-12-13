@@ -40,7 +40,7 @@ public final class EcouteursInfini implements Listener {
         PartieInfinie partie = manager.partie(joueur);
         Location vers = event.getTo();
         if (partie != null) {
-            partie.bouge(vers);
+            partie.bouge(event.getFrom(), vers);
             return;
         }
         if (!manager.aDesPortails()) {
