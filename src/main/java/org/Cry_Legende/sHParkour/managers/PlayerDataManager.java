@@ -1,14 +1,11 @@
 package org.Cry_Legende.sHParkour.managers;
 
 import org.Cry_Legende.sHParkour.SHParkour;
-import org.Cry_Legende.sHParkour.network.NetworkParkour;
-import org.Cry_Legende.sHParkour.network.ParkourDatabase;
 import org.Cry_Legende.sHParkour.objects.MedalEvaluator;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
@@ -23,13 +20,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Consumer;
 import java.util.logging.Level;
 
 /**
@@ -42,11 +36,13 @@ import java.util.logging.Level;
  *     record-dates: {usine: ...}   # date (epoch ms) du meilleur temps
  *     completed: [usine]           # parcours déjà terminés : la récompense de première fois est acquise
  *     checkpoint-rewards: {...}    # récompenses de checkpoint déjà données ; les médailles de temps y sont aussi (index 1000 + position)
+ *     infini: {secret: {score: 63, secondes: 119, date: ...}}   # meilleur score du mode infini, par zone
+ *     parties: 26                  # parties du mode infini commencées
  * </pre>
  * Les tables sont concurrentes : les arrivées s'écrivent depuis le fil du joueur (région ou principal), les placeholders et
  * la sauvegarde lisent depuis d'autres fils.
  */
-public class PlayerDataManager implements NetworkParkour.Sink {
+public class PlayerDataManager {
 
     /** Une ligne de classement. date vaut 0 pour les temps enregistrés avant que la date soit conservée. */
     public record Entry(UUID uuid, long time, long date) {
@@ -61,6 +57,32 @@ public class PlayerDataManager implements NetworkParkour.Sink {
     public record FinishResult(long previousBest, boolean newBest, boolean firstCompletion) {
     }
 
+    /**
+     * Meilleur score d'un joueur dans une zone du mode infini : sauts, durée de la partie (secondes), date (ms). Un score repris sans
+     * date connue porte un petit numéro d'ordre à la place : à score égal, le plus petit nombre est classé le premier.
+     */
+    public record ScoreInfini(int score, int secondes, long date) {
+    }
+
+    /** Une ligne du classement du mode infini. */
+    public record EntreeInfinie(UUID uuid, int score, int secondes, long date) {
+    }
+
+    /** Classement du mode infini, trié, avec la place de chaque joueur (1 = premier). */
+    public record ClassementInfini(List<EntreeInfinie> entries, Map<UUID, Integer> ranks) {
+        static final ClassementInfini VIDE = new ClassementInfini(List.of(), Map.of());
+    }
+
+    /** Résultat d'une partie du mode infini : ancien record (0 sans score) et record battu ou non. */
+    public record ResultatInfini(int ancien, boolean record) {
+    }
+
+    private static final Comparator<EntreeInfinie> RANG_INFINI = Comparator
+        .comparingInt(EntreeInfinie::score).reversed()
+        .thenComparingLong(EntreeInfinie::date)
+        .thenComparingInt(EntreeInfinie::secondes)
+        .thenComparing(entry -> entry.uuid().toString());
+
     private static final Comparator<Entry> RANKING = Comparator
         .comparingLong(Entry::time)
         .thenComparingLong(Entry::date)
@@ -68,16 +90,16 @@ public class PlayerDataManager implements NetworkParkour.Sink {
 
     private final SHParkour plugin;
     private final File playerDataFile;
-    // Non nul seulement avec SHNetwork : temps et récompenses sont dans la base partagée, pas dans playerdata.yml
-    private NetworkParkour network;
-    // Mode réseau : joueurs de ce serveur dont les données sont lues en base
-    private final Set<UUID> ready = ConcurrentHashMap.newKeySet();
-
     private final Map<UUID, Map<String, Long>> bestTimes = new ConcurrentHashMap<>();
     private final Map<UUID, Map<String, Long>> recordDates = new ConcurrentHashMap<>();
     private final Map<UUID, Set<String>> completed = new ConcurrentHashMap<>();
     private final Map<UUID, Map<String, Set<Integer>>> claimedCheckpointRewards = new ConcurrentHashMap<>();
     private final Map<UUID, String> names = new ConcurrentHashMap<>();
+    /** Mode infini : meilleur score par joueur et par zone (clé de zone en minuscules). */
+    private final Map<UUID, Map<String, ScoreInfini>> scoresInfini = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> partiesInfini = new ConcurrentHashMap<>();
+    /** Classements du mode infini, par zone (« » pour tous les joueurs toutes zones confondues), invalidés à chaque changement. */
+    private final Map<String, ClassementInfini> classementsInfini = new ConcurrentHashMap<>();
     /** Classements triés, invalidés à chaque changement de temps sur le parcours. */
     private final Map<String, Leaderboard> leaderboards = new ConcurrentHashMap<>();
 
@@ -92,16 +114,7 @@ public class PlayerDataManager implements NetworkParkour.Sink {
         this.playerDataFile = new File(plugin.getDataFolder(), "playerdata.yml");
     }
 
-    /** Passe en mode réseau (avant loadPlayerData) : playerdata.yml n'est alors ni lu ni écrit. */
-    public void setNetwork(NetworkParkour network) {
-        this.network = network;
-    }
-
     public void loadPlayerData() {
-        if (network != null) {
-            plugin.getLogger().info("Mode réseau : temps et récompenses sont lus en base à la connexion de chaque joueur.");
-            return;
-        }
         if (!playerDataFile.exists()) {
             try {
                 if (playerDataFile.createNewFile()) {
@@ -169,9 +182,27 @@ public class PlayerDataManager implements NetworkParkour.Sink {
             if (!playerClaims.isEmpty()) {
                 claimedCheckpointRewards.put(uuid, playerClaims);
             }
+
+            ConfigurationSection infiniSection = section.getConfigurationSection("infini");
+            if (infiniSection != null) {
+                Map<String, ScoreInfini> zones = new ConcurrentHashMap<>();
+                for (String zone : infiniSection.getKeys(false)) {
+                    ConfigurationSection z = infiniSection.getConfigurationSection(zone);
+                    if (z != null && z.getInt("score") > 0) {
+                        zones.put(zone.toLowerCase(Locale.ROOT), new ScoreInfini(z.getInt("score"), z.getInt("secondes"), z.getLong("date")));
+                    }
+                }
+                if (!zones.isEmpty()) {
+                    scoresInfini.put(uuid, zones);
+                }
+            }
+            int parties = section.getInt("parties");
+            if (parties > 0) {
+                partiesInfini.put(uuid, parties);
+            }
         }
 
-        plugin.getLogger().info("Donnees de " + bestTimes.size() + " joueurs chargees.");
+        plugin.getLogger().info("Donnees de " + bestTimes.size() + " joueurs chargees, " + scoresInfini.size() + " avec un score du mode infini.");
         resolveMissingNames();
     }
 
@@ -193,6 +224,7 @@ public class PlayerDataManager implements NetworkParkour.Sink {
         Set<UUID> known = new HashSet<>(bestTimes.keySet());
         known.addAll(completed.keySet());
         known.addAll(claimedCheckpointRewards.keySet());
+        known.addAll(scoresInfini.keySet());
         int resolved = 0;
         for (UUID uuid : known) {
             if (names.containsKey(uuid)) {
@@ -212,9 +244,6 @@ public class PlayerDataManager implements NetworkParkour.Sink {
 
     /** Sauvegarde synchrone (arrêt du plugin, commande admin). */
     public void savePlayerData() {
-        if (network != null) {
-            return; // mode réseau : chaque changement est écrit en base tout de suite
-        }
         if (writeNow()) {
             plugin.getLogger().info("Toutes les donnees des joueurs ont ete sauvegardees.");
         }
@@ -225,7 +254,7 @@ public class PlayerDataManager implements NetworkParkour.Sink {
      * est construit et écrit hors du thread principal. Plusieurs demandes rapprochées donnent une seule écriture.
      */
     public void savePlayerDataAsync() {
-        if (network != null || !dirty || !saveQueued.compareAndSet(false, true)) {
+        if (!dirty || !saveQueued.compareAndSet(false, true)) {
             return;
         }
         try {
@@ -265,6 +294,8 @@ public class PlayerDataManager implements NetworkParkour.Sink {
         allPlayers.addAll(bestTimes.keySet());
         allPlayers.addAll(completed.keySet());
         allPlayers.addAll(claimedCheckpointRewards.keySet());
+        allPlayers.addAll(scoresInfini.keySet());
+        allPlayers.addAll(partiesInfini.keySet());
 
         for (UUID uuid : allPlayers) {
             String base = "players." + uuid;
@@ -289,6 +320,18 @@ public class PlayerDataManager implements NetworkParkour.Sink {
                 playerClaims.forEach((parkour, claims) ->
                     config.set(base + ".checkpoint-rewards." + parkour, claims.stream().sorted().toList()));
             }
+            Map<String, ScoreInfini> zones = scoresInfini.get(uuid);
+            if (zones != null) {
+                zones.forEach((zone, score) -> {
+                    config.set(base + ".infini." + zone + ".score", score.score());
+                    config.set(base + ".infini." + zone + ".secondes", score.secondes());
+                    config.set(base + ".infini." + zone + ".date", score.date());
+                });
+            }
+            Integer parties = partiesInfini.get(uuid);
+            if (parties != null && parties > 0) {
+                config.set(base + ".parties", parties);
+            }
         }
 
         return config.saveToString();
@@ -300,14 +343,12 @@ public class PlayerDataManager implements NetworkParkour.Sink {
     public void rememberName(UUID uuid, String name) {
         if (!name.equals(names.put(uuid, name)) && hasData(uuid)) {
             dirty = true;
-            if (network != null) {
-                network.writeName(uuid, name);
-            }
         }
     }
 
     private boolean hasData(UUID uuid) {
-        return bestTimes.containsKey(uuid) || completed.containsKey(uuid) || claimedCheckpointRewards.containsKey(uuid);
+        return bestTimes.containsKey(uuid) || completed.containsKey(uuid) || claimedCheckpointRewards.containsKey(uuid)
+            || scoresInfini.containsKey(uuid) || partiesInfini.containsKey(uuid);
     }
 
     /** Dernier pseudo connu, ou null. */
@@ -362,34 +403,16 @@ public class PlayerDataManager implements NetworkParkour.Sink {
         if (newBest) {
             bestTimes.computeIfAbsent(uuid, ignored -> new ConcurrentHashMap<>()).put(parkour, time);
             recordDates.computeIfAbsent(uuid, ignored -> new ConcurrentHashMap<>()).put(parkour, now);
-            if (network == null) {
-                leaderboards.remove(parkour);
-            }
+            leaderboards.remove(parkour);
         }
         boolean first = completed.computeIfAbsent(uuid, ignored -> ConcurrentHashMap.newKeySet()).add(parkour);
         dirty = true;
-        if (network != null) {
-            // Écrit en base (le plus petit temps l'emporte, atomiquement) puis relit le classement ici et chez les autres
-            network.recordFinish(uuid, name, parkour, time, now);
-        }
         return new FinishResult(previous, newBest, first);
     }
 
     /** Classement trié du parcours (mis en cache jusqu'au prochain changement de temps). */
     public Leaderboard getLeaderboard(String parkourName) {
         String parkour = parkourName.toLowerCase(Locale.ROOT);
-        if (network != null) {
-            // Mode réseau : classement lu en base et gardé en mémoire (jamais de requête ici : les placeholders
-            // l'appellent de n'importe quel fil). Pas encore lu : vide, et sa lecture est demandée.
-            Leaderboard cached = leaderboards.get(parkour);
-            if (cached != null) {
-                return cached;
-            }
-            if (network.isKnown(parkour)) {
-                network.requestRefresh(parkour);
-            }
-            return Leaderboard.EMPTY;
-        }
         return leaderboards.computeIfAbsent(parkour, this::buildLeaderboard);
     }
 
@@ -438,30 +461,132 @@ public class PlayerDataManager implements NetworkParkour.Sink {
                 recordDates.remove(uuid);
             }
         }
-        if (network == null) {
-            leaderboards.remove(parkour);
-        }
+        leaderboards.remove(parkour);
         dirty = true;
         return true;
     }
 
-    /**
-     * Retire le meilleur temps d'un joueur, connecté ici ou non (commande resettime). {@code done} reçoit l'ancien temps en
-     * millisecondes, -1 s'il n'y en avait pas, ou null si la base du réseau n'a pas répondu (mode réseau seulement).
-     * Sans SHNetwork, tout se passe tout de suite, sur place.
-     */
-    public void resetPlayerTime(UUID uuid, String parkourName, Consumer<Long> done) {
-        if (network == null) {
-            long removed = getBestTime(uuid, parkourName);
-            done.accept(resetPlayerTime(uuid, parkourName) ? removed : -1L);
-            return;
+    // --- Mode infini -----------------------------------------------------------------------------
+
+    /** Meilleur score du joueur dans une zone ({@code null} : toutes zones confondues), 0 sans score. */
+    public int getInfiniBest(UUID uuid, @Nullable String zone) {
+        Map<String, ScoreInfini> zones = scoresInfini.get(uuid);
+        if (zones == null) {
+            return 0;
         }
-        network.resetTime(uuid, parkourName.toLowerCase(Locale.ROOT), removed -> {
-            if (removed != null && removed >= 0) {
-                resetPlayerTime(uuid, parkourName); // mémoire de ce serveur, si le joueur y est
+        if (zone != null) {
+            ScoreInfini score = zones.get(zone.toLowerCase(Locale.ROOT));
+            return score == null ? 0 : score.score();
+        }
+        int best = 0;
+        for (ScoreInfini score : zones.values()) {
+            best = Math.max(best, score.score());
+        }
+        return best;
+    }
+
+    /** Une partie du mode infini commence. */
+    public void addInfiniGame(UUID uuid) {
+        partiesInfini.merge(uuid, 1, Integer::sum);
+        dirty = true;
+    }
+
+    public int getInfiniGames(UUID uuid) {
+        return partiesInfini.getOrDefault(uuid, 0);
+    }
+
+    /**
+     * Fin d'une partie : le score est gardé s'il bat le meilleur du joueur dans cette zone. {@code secondes} est la durée de la
+     * partie.
+     */
+    public ResultatInfini recordInfini(UUID uuid, String name, String zone, int score, int secondes) {
+        String key = zone.toLowerCase(Locale.ROOT);
+        rememberName(uuid, name);
+        int ancien = getInfiniBest(uuid, key);
+        if (score <= ancien) {
+            return new ResultatInfini(ancien, false);
+        }
+        scoresInfini.computeIfAbsent(uuid, ignored -> new ConcurrentHashMap<>())
+            .put(key, new ScoreInfini(score, secondes, System.currentTimeMillis()));
+        classementsInfini.clear();
+        dirty = true;
+        return new ResultatInfini(ancien, true);
+    }
+
+    /** Retire le score d'un joueur dans une zone ({@code null} : dans toutes). Vrai s'il y en avait un. */
+    public boolean resetInfini(UUID uuid, @Nullable String zone) {
+        Map<String, ScoreInfini> zones = scoresInfini.get(uuid);
+        if (zones == null) {
+            return false;
+        }
+        boolean removed;
+        if (zone == null) {
+            removed = !zones.isEmpty();
+            zones.clear();
+        } else {
+            removed = zones.remove(zone.toLowerCase(Locale.ROOT)) != null;
+        }
+        if (zones.isEmpty()) {
+            scoresInfini.remove(uuid);
+        }
+        if (removed) {
+            classementsInfini.clear();
+            dirty = true;
+        }
+        return removed;
+    }
+
+    /** Classement du mode infini dans une zone ({@code null} : meilleur score de chaque joueur, toutes zones confondues). */
+    public ClassementInfini getClassementInfini(@Nullable String zone) {
+        String key = zone == null ? "" : zone.toLowerCase(Locale.ROOT);
+        return classementsInfini.computeIfAbsent(key, this::construireClassementInfini);
+    }
+
+    private ClassementInfini construireClassementInfini(String key) {
+        List<EntreeInfinie> entries = new ArrayList<>();
+        scoresInfini.forEach((uuid, zones) -> {
+            ScoreInfini best = null;
+            if (key.isEmpty()) {
+                for (ScoreInfini score : zones.values()) {
+                    if (best == null || score.score() > best.score()
+                        || (score.score() == best.score() && score.date() < best.date())) {
+                        best = score;
+                    }
+                }
+            } else {
+                best = zones.get(key);
             }
-            done.accept(removed);
+            if (best != null) {
+                entries.add(new EntreeInfinie(uuid, best.score(), best.secondes(), best.date()));
+            }
         });
+        if (entries.isEmpty()) {
+            return ClassementInfini.VIDE;
+        }
+        entries.sort(RANG_INFINI);
+        Map<UUID, Integer> ranks = new HashMap<>();
+        for (int i = 0; i < entries.size(); i++) {
+            ranks.put(entries.get(i).uuid(), i + 1);
+        }
+        return new ClassementInfini(List.copyOf(entries), Map.copyOf(ranks));
+    }
+
+    /** Retrouve un joueur du mode infini par son pseudo (même méthode que {@link #findPlayer}), sans requête Mojang. */
+    @Nullable
+    public UUID findPlayerInfini(String name) {
+        UUID match = null;
+        for (Map.Entry<UUID, String> entry : names.entrySet()) {
+            if (!entry.getValue().equalsIgnoreCase(name)) {
+                continue;
+            }
+            if (scoresInfini.containsKey(entry.getKey())) {
+                return entry.getKey();
+            }
+            if (match == null) {
+                match = entry.getKey();
+            }
+        }
+        return match;
     }
 
     // --- Récompenses de checkpoint ---------------------------------------------------------------
@@ -481,9 +606,6 @@ public class PlayerDataManager implements NetworkParkour.Sink {
             .computeIfAbsent(parkourName.toLowerCase(Locale.ROOT), ignored -> ConcurrentHashMap.newKeySet())
             .add(checkpointIndex);
         dirty = true;
-        if (network != null) {
-            network.claimCheckpoint(uuid, parkourName.toLowerCase(Locale.ROOT), checkpointIndex);
-        }
     }
 
     // --- Médailles de temps ----------------------------------------------------------------------
@@ -498,100 +620,5 @@ public class PlayerDataManager implements NetworkParkour.Sink {
 
     public void setMedalClaimed(UUID uuid, String parkourName, int position) {
         setCheckpointRewardClaimed(uuid, parkourName, MedalEvaluator.claimIndex(position));
-    }
-
-    // ------------------------------------------------------------------ mode réseau
-
-    /**
-     * Mode réseau : vrai quand les données du joueur sont lues en base. Tant qu'elles ne le sont pas, il ne peut pas
-     * démarrer de parcours : sans elles, une arrivée passerait pour sa première et redonnerait la récompense.
-     */
-    public boolean isReady(UUID uuid) {
-        return network == null || ready.contains(uuid);
-    }
-
-    /**
-     * Mode réseau : charge les données du joueur qui arrive. Elles sont lues en base une fois que l'autre serveur a fini de
-     * le sauvegarder (lecture lancée à la pré-connexion, sans la bloquer). Elles remplacent toujours celles d'une session
-     * précédente.
-     */
-    public void beginNetworkJoin(Player player) {
-        UUID uuid = player.getUniqueId();
-        forget(uuid);
-        Optional<ParkourDatabase.PlayerRows> loaded = network.takePreloaded(uuid);
-        if (loaded.isPresent()) {
-            apply(uuid, player.getName(), loaded.get());
-            return;
-        }
-        network.loadLater(uuid, rows -> {
-            Player online = Bukkit.getPlayer(uuid);
-            if (online != null) { // parti entre-temps : ses données ne reviennent pas
-                apply(uuid, online.getName(), rows);
-            }
-        });
-    }
-
-    private void apply(UUID uuid, String currentName, ParkourDatabase.PlayerRows rows) {
-        if (!rows.times().isEmpty()) {
-            bestTimes.put(uuid, new ConcurrentHashMap<>(rows.times()));
-        }
-        if (!rows.dates().isEmpty()) {
-            recordDates.put(uuid, new ConcurrentHashMap<>(rows.dates()));
-        }
-        if (!rows.completed().isEmpty()) {
-            Set<String> done = ConcurrentHashMap.newKeySet();
-            done.addAll(rows.completed());
-            completed.put(uuid, done);
-        }
-        if (!rows.claims().isEmpty()) {
-            Map<String, Set<Integer>> claims = new ConcurrentHashMap<>();
-            rows.claims().forEach((parkour, indexes) -> {
-                Set<Integer> set = ConcurrentHashMap.newKeySet();
-                set.addAll(indexes);
-                claims.put(parkour, set);
-            });
-            claimedCheckpointRewards.put(uuid, claims);
-        }
-        if (rows.name() != null && !rows.name().isBlank()) {
-            names.put(uuid, rows.name());
-        }
-        ready.add(uuid);
-        rememberName(uuid, currentName); // pseudo changé depuis la dernière fois : réécrit en base
-    }
-
-    private void forget(UUID uuid) {
-        ready.remove(uuid);
-        bestTimes.remove(uuid);
-        recordDates.remove(uuid);
-        completed.remove(uuid);
-        claimedCheckpointRewards.remove(uuid);
-    }
-
-    /**
-     * Mode réseau, au départ du joueur (fil principal) : oublie ses données ; le futur se termine quand les écritures déjà
-     * demandées pour lui sont faites, avant que l'autre serveur ne les lise.
-     */
-    public CompletableFuture<Void> flushPlayer(Player player) {
-        forget(player.getUniqueId());
-        return network.flush();
-    }
-
-    /** Nouveau classement lu en base (fil de la base). */
-    @Override
-    public void leaderboard(String parkour, List<ParkourDatabase.Row> rows) {
-        List<Entry> entries = new ArrayList<>(rows.size());
-        for (ParkourDatabase.Row row : rows) {
-            entries.add(new Entry(row.uuid(), row.time(), row.date()));
-            if (row.name() != null && !row.name().isBlank()) {
-                names.put(row.uuid(), row.name());
-            }
-        }
-        leaderboards.put(parkour, rank(entries));
-    }
-
-    /** Le temps d'un joueur a été retiré depuis un autre serveur : s'il est ici, il l'oublie aussi. */
-    @Override
-    public void remoteReset(UUID uuid, String parkour) {
-        resetPlayerTime(uuid, parkour);
     }
 }

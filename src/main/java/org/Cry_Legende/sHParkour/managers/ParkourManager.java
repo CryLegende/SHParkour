@@ -227,9 +227,8 @@ public class ParkourManager {
     }
 
     public void startParkour(Player player, Parkour parkour) {
-        // Mode réseau : sans ses données lues en base, une arrivée passerait pour la première et redonnerait la récompense.
-        if (!plugin.getPlayerDataManager().isReady(player.getUniqueId())) {
-            player.sendMessage(plugin.getConfigManager().getMessage("network.loading"));
+        // Une partie du mode infini en cours : un seul mode à la fois
+        if (plugin.getInfini().joue(player)) {
             return;
         }
         // Un passager (monture, véhicule, tête d'un autre joueur) se déplace sans effort : pas de parcours.

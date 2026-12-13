@@ -3,21 +3,17 @@ version: '${project.version}'
 main: org.Cry_Legende.sHParkour.SHParkour
 api-version: '1.21'
 author: Cry_Legende
-description: Un plugin de parkour avancé avec création de parcours, checkpoints, hologrammes, médailles de temps et protections.
+description: Parcours avec checkpoints, hologrammes, médailles de temps et protections, et mode infini où les blocs sont envoyés au seul joueur qui saute.
 depend: [PlaceholderAPI, FancyHolograms, SHInventoryPages, packetevents]
-# SHNetwork est facultatif : sans lui, temps et récompenses restent dans playerdata.yml.
-softdepend: [SHNetwork]
-# Chargées par Paper dans le classloader du plugin : le serveur n'embarque que les pilotes MySQL et SQLite.
-# Seul le mode réseau (temps en MariaDB) s'en sert.
-libraries:
-  - com.zaxxer:HikariCP:5.1.0
-  - org.mariadb.jdbc:mariadb-java-client:3.4.1
-
 commands:
   parkour:
     description: Commande principale du plugin SHParkour.
     aliases: [shpk, shparkour]
-    usage: "/<command> <create|delete|setup|reload|resettime|top|import>"
+    usage: "/<command> <create|delete|setup|reload|resettime|top|endless>"
+  jumpsecret:
+    description: Jump infini d'une zone de monde choisie par le staff, avec blocs envoyés au seul joueur qui saute.
+    usage: "/<command> [start|quitter|top|liste]"
+    permission: shparkour.endless
 
 permissions:
   shparkour.admin.*:
@@ -31,7 +27,7 @@ permissions:
       shparkour.admin.bypass.commands: true
       shparkour.admin.resettime: true
       shparkour.admin.top: true
-      shparkour.admin.import: true
+      shparkour.admin.endless: true
 
   shparkour.admin.create:
     description: Permet de créer un nouveau parcours avec /parkour create.
@@ -61,6 +57,41 @@ permissions:
     description: Permet de consulter le classement complet d'un parcours avec /parkour top.
     default: op
 
-  shparkour.admin.import:
-    description: Permet de copier playerdata.yml dans la base du réseau avec /parkour import (mode réseau).
+  shparkour.endless:
+    description: Permet de jouer au mode infini (/jumpsecret, portails).
+    default: true
+
+  shparkour.admin.endless:
+    description: Permet d'utiliser /parkour endless (zones, portails, parties, scores du mode infini).
+    default: op
+    children:
+      shparkour.admin.endless.zone: true
+      shparkour.admin.endless.portal: true
+      shparkour.admin.endless.start: true
+      shparkour.admin.endless.stop: true
+      shparkour.admin.endless.reset: true
+      shparkour.admin.endless.top: true
+
+  shparkour.admin.endless.zone:
+    description: Permet de créer et régler les zones du mode infini avec /parkour endless zone.
+    default: op
+
+  shparkour.admin.endless.portal:
+    description: Permet de poser et retirer les portails du mode infini avec /parkour endless portal.
+    default: op
+
+  shparkour.admin.endless.start:
+    description: Permet de lancer une partie du mode infini à un joueur avec /parkour endless start.
+    default: op
+
+  shparkour.admin.endless.stop:
+    description: Permet d'arrêter la partie d'un joueur avec /parkour endless stop.
+    default: op
+
+  shparkour.admin.endless.reset:
+    description: Permet de retirer le score d'un joueur au mode infini avec /parkour endless reset.
+    default: op
+
+  shparkour.admin.endless.top:
+    description: Permet de consulter le classement complet du mode infini avec /parkour endless top.
     default: op

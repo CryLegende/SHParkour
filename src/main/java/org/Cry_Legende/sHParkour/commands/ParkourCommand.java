@@ -3,7 +3,6 @@ package org.Cry_Legende.sHParkour.commands;
 import org.Cry_Legende.sHParkour.SHParkour;
 import org.Cry_Legende.sHParkour.managers.ParkourManager;
 import org.Cry_Legende.sHParkour.managers.PlayerDataManager;
-import org.Cry_Legende.sHParkour.network.NetworkParkour;
 import org.Cry_Legende.sHParkour.objects.Parkour;
 import org.Cry_Legende.sHParkour.utils.TimeUtil;
 import org.bukkit.Bukkit;
@@ -16,7 +15,6 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.File;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -24,7 +22,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 public class ParkourCommand implements CommandExecutor, TabCompleter {
@@ -68,12 +65,8 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
             case "top":
                 handleTop(sender, args);
                 break;
-            case "import":
-                if (sender.hasPermission("shparkour.admin.import")) {
-                    handleImport(sender);
-                } else {
-                    sender.sendMessage(usage(sender)); // sans la permission : comme toute sous-commande inconnue
-                }
+            case "endless":
+                plugin.getCommandesInfini().admin(sender, java.util.Arrays.copyOfRange(args, 1, args.length));
                 break;
             default:
                 sender.sendMessage(usage(sender));
@@ -82,28 +75,11 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
-    /** Aide de la commande ; « import » n'y figure qu'en mode réseau, pour qui peut s'en servir. */
+    /** Aide de la commande : les sous-commandes que l'expéditeur peut utiliser. */
     private String usage(CommandSender sender) {
-        boolean withImport = plugin.getNetwork() != null && sender.hasPermission("shparkour.admin.import");
-        return plugin.getConfigManager().getMessage("usage").replace("{subs}", withImport
-            ? "create|delete|setup|reload|resettime|top|import" : "create|delete|setup|reload|resettime|top");
-    }
-
-    /** /parkour import : copie playerdata.yml dans la base du réseau, sans rien écraser. */
-    private void handleImport(CommandSender sender) {
-        NetworkParkour network = plugin.getNetwork();
-        if (network == null) {
-            sender.sendMessage(plugin.getConfigManager().getMessage("network.import-no-network"));
-            return;
-        }
-        network.importFile(new File(plugin.getDataFolder(), "playerdata.yml"), result -> sender.sendMessage(result == null
-            ? plugin.getConfigManager().getMessage("network.import-failed")
-            : plugin.getConfigManager().getMessage("network.import-done")
-                .replace("{players}", String.valueOf(result[0]))
-                .replace("{parkours}", String.valueOf(result[1]))
-                .replace("{checkpoints}", String.valueOf(result[2]))
-                .replace("{present}", String.valueOf(result[3]))
-                .replace("{read}", String.valueOf(result[4]))));
+        List<String> subs = new ArrayList<>(List.of("create", "delete", "setup", "reload", "resettime", "top", "endless"));
+        subs.removeIf(sub -> !sender.hasPermission("shparkour.admin." + (sub.equals("reload") ? "reload" : sub)));
+        return plugin.getConfigManager().getMessage("usage").replace("{subs}", String.join("|", subs));
     }
 
     private void handleCreate(CommandSender sender, String[] args) {
@@ -308,66 +284,44 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
         String internalName = parkour != null ? parkour.getInternalName() : parkourName.toLowerCase();
         String displayName = parkour != null ? parkour.getDisplayName() : parkourName;
 
-        // Sans SHNetwork la suite s'exécute tout de suite ; en mode réseau, la recherche du pseudo et le retrait passent par la base
-        resolvePlayer(playerName, internalName, target -> {
-            if (target == null) {
-                sender.sendMessage(plugin.getConfigManager().getMessage("player-not-found-for-reset").replace("{player}", playerName));
-                return;
-            }
-            String targetName = Objects.requireNonNullElse(playerDataManager.getName(target), playerName);
-
-            playerDataManager.resetPlayerTime(target, internalName, removedTime -> {
-                if (removedTime == null) {
-                    sender.sendMessage(plugin.getConfigManager().getMessage("network.database-error"));
-                } else if (removedTime >= 0) {
-                    sender.sendMessage(plugin.getConfigManager().getMessage("reset-time-success")
-                        .replace("{player}", targetName)
-                        .replace("{parkour}", displayName));
-                    plugin.getLogger().info(sender.getName() + " a retire le temps de " + targetName + " (" + target + ") sur '"
-                        + internalName + "' : " + TimeUtil.formatTime(removedTime) + "s");
-                    playerDataManager.savePlayerDataAsync();
-                } else {
-                    sender.sendMessage(plugin.getConfigManager().getMessage("reset-time-no-time")
-                        .replace("{player}", targetName)
-                        .replace("{parkour}", displayName));
-                }
-            });
-        });
+        UUID target = resolvePlayer(playerName, internalName);
+        if (target == null) {
+            sender.sendMessage(plugin.getConfigManager().getMessage("player-not-found-for-reset").replace("{player}", playerName));
+            return;
+        }
+        String targetName = Objects.requireNonNullElse(playerDataManager.getName(target), playerName);
+        long removedTime = playerDataManager.getBestTime(target, internalName);
+        if (removedTime >= 0 && playerDataManager.resetPlayerTime(target, internalName)) {
+            sender.sendMessage(plugin.getConfigManager().getMessage("reset-time-success")
+                .replace("{player}", targetName)
+                .replace("{parkour}", displayName));
+            plugin.getLogger().info(sender.getName() + " a retire le temps de " + targetName + " (" + target + ") sur '"
+                + internalName + "' : " + TimeUtil.formatTime(removedTime) + "s");
+            playerDataManager.savePlayerDataAsync();
+        } else {
+            sender.sendMessage(plugin.getConfigManager().getMessage("reset-time-no-time")
+                .replace("{player}", targetName)
+                .replace("{parkour}", displayName));
+        }
     }
 
     /**
      * Joueur visé par resettime : UUID, joueur connecté, ou pseudo connu de nos données.
      * Jamais Bukkit.getOfflinePlayer(nom) : avec le proxy en online-mode il interroge Mojang (thread principal
-     * bloqué) et rend l'UUID premium, alors que le réseau range les joueurs sous leur UUID offline.
+     * bloqué) et rend l'UUID premium, alors que le serveur range les joueurs sous leur UUID offline.
      */
-    private void resolvePlayer(String input, String internalName, Consumer<UUID> done) {
-        UUID literal = null;
+    private UUID resolvePlayer(String input, String internalName) {
         try {
-            literal = UUID.fromString(input);
+            return UUID.fromString(input);
         } catch (IllegalArgumentException ignored) {
             // Ce n'est pas un UUID : on cherche un pseudo.
         }
-        if (literal != null) {
-            done.accept(literal);
-            return;
-        }
         UUID known = playerDataManager.findPlayer(input, internalName);
         if (known != null) {
-            done.accept(known);
-            return;
+            return known;
         }
         Player online = Bukkit.getPlayerExact(input);
-        if (online != null) {
-            done.accept(online.getUniqueId());
-            return;
-        }
-        NetworkParkour network = plugin.getNetwork();
-        if (network != null) {
-            // Mode réseau : le joueur n'a pas de données ici, il est peut-être connu de la base partagée
-            network.findByName(input, internalName, done);
-            return;
-        }
-        done.accept(null);
+        return online == null ? null : online.getUniqueId();
     }
 
     private static final int TOP_PAGE_SIZE = 10;
@@ -431,11 +385,14 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
                 completions.add("rt");
             }
             if (sender.hasPermission("shparkour.admin.top")) completions.add("top");
-            if (plugin.getNetwork() != null && sender.hasPermission("shparkour.admin.import")) completions.add("import");
+            if (sender.hasPermission("shparkour.admin.endless")) completions.add("endless");
             return completions.stream().filter(s -> s.startsWith(currentArg)).collect(Collectors.toList());
         }
 
         String subCommand = args[0].toLowerCase();
+        if (subCommand.equals("endless")) {
+            return plugin.getCommandesInfini().completerAdmin(sender, java.util.Arrays.copyOfRange(args, 1, args.length));
+        }
         if (args.length == 2) {
             if (subCommand.equals("delete") || subCommand.equals("setup") || subCommand.equals("resettime") || subCommand.equals("rt") || subCommand.equals("top")) {
                 if (sender.hasPermission("shparkour.admin." + (subCommand.equals("rt") ? "resettime" : subCommand))) {

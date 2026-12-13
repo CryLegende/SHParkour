@@ -3,8 +3,8 @@
 # ======================================================================== #
 #
 # Textes envoyés aux joueurs et aux administrateurs, codes couleur avec '&'. Variables selon le message :
-# {parkour}, {time}, {record}, {ecart}, {seuil}, {de}, {index}, {player}, {medal}, {name}, {file}, {players}, {parkours}, {checkpoints}, {present}, {read},
-# {subs}, {worlds}, {count}, {page}, {pages}, {rank}, {date}.
+# {parkour}, {time}, {record}, {ecart}, {seuil}, {de}, {index}, {player}, {medal}, {name}, {file},
+# {subs}, {worlds}, {count}, {page}, {pages}, {rank}, {date}. Le mode infini a ses variables dans la section « infini ».
 # /parkour reload relit ce fichier ; une clé absente prend le texte du jar.
 # Au premier démarrage, les textes d'une section « messages: » de config.yml, si elle existe, sont repris ici.
 
@@ -42,6 +42,10 @@ top:
 placeholders:
   aucun: "N/A"
   inconnu: "Inconnu"
+  # Mode infini : rien à afficher (place vide du classement), temps d'une partie ({m} minutes, {s} secondes), score hors partie
+  infini-aucun: "---"
+  infini-temps: "{m}m {s}s"
+  infini-hors-partie: "0"
 
 # Messages de setup
 setup:
@@ -97,16 +101,86 @@ protection:
   # Joueur devenu passager (monture, véhicule, assis sur un autre joueur) : il sort du parcours.
   vehicle-denied: "&7&l« &c&lSH &8&l» &7Vous ne pouvez pas être &cporté &7pendant un parcours : vous l'avez quitté."
 
-# Mode réseau (SHNetwork)
-network:
-  loading: "&7&l« &e&lSH &8&l» &7Vos données de parcours sont en cours de chargement, réessayez dans un instant."
-  database-error: "&7&l« &c&lSH &8&l» &7La base du réseau ne répond pas."
-  import-done: "&7&l« &a&lSH &8&l» &7Importation terminée : &a{players} &7joueur(s), &a{parkours} &7parcours et &a{checkpoints} &7récompense(s) de checkpoint ajoutés, &a{present} &7déjà présent(s) (&a{read} &7joueur(s) lus)."
-  import-failed: "&7&l« &c&lSH &8&l» &7L'importation a échoué, &cvérifiez la console&7."
-  import-no-network: "&7&l« &c&lSH &8&l» &7Cette commande demande le &cmode réseau &7(SHNetwork installé et base joignable)."
-
 # Médailles de temps (clé « medailles » du fichier d'un parcours)
 medal-earned: "&7&l« &a&lSH &8&l» &7Médaille {medal}&7 obtenue sur &b{parkour}&7 !"
 
 # Rechargement
 reload-failed: "&7&l« &c&lSH &8&l» &7{file} n'est pas un YAML valide, &crien n'a été rechargé&7 (voir la console)."
+
+# ------------------------------------------------------------------------ Mode infini
+# Variables : {score} {record} {ancien} {zone} {joueur} {rang} {page} {pages} {nombre} {monde} {difficulte} {joueurs} {max} {portail}
+# {position} {coin} {coin1} {coin2} {chute}. Un message vide n'est pas envoyé.
+infini:
+  deja: "&7&l« &c&lSH &8&l» &7Vous êtes déjà en mode parcours !"
+  deja-parcours: "&7&l« &c&lSH &8&l» &7Vous êtes déjà dans un parcours, quittez-le d'abord."
+  debut: "&7&l« &e&lSH &8&l» &7Vous entrez en mode parcours. Votre meilleur score: &r{score}&7!"
+  debut-premier: "&7&l« &e&lSH &8&l» &7Vous entrez en mode parcours"
+  # Barre d'action à chaque saut réussi
+  score: "&7&l« &7Score &r&l{score} &8&l»"
+  record-depasse: "&7&l« &e&lSH &8&l» &7Vous avez battu votre ancien record !"
+  # Fin de partie
+  chute: "&7&l« &c&lSH &8&l» &cVous êtes tombés&7, vous avez fait &r{score} jumps"
+  fin: "&7&l« &c&lSH &8&l» &7Fin du mode parcours, raison: "
+  record: "&7&l« &e&lSH &8&l» &7Vous avez battu votre ancien record qui était de &f{ancien} jumps &7!"
+  erreur: "&7&l« &c&lSH &8&l» &7Impossible de lancer le parcours pour le moment, réessayez dans un instant."
+  raisons:
+    inactif: "Vous étiez AFK"
+    teleport: "Vous vous êtes téléportés"
+    vol: "Vous avez quitté les blocs en vol"
+    porte: "Vous étiez porté"
+    erreur: "Départ impossible"
+  # Refus de départ
+  desactive: "&7&l« &c&lSH &8&l» &7Ce parcours n'est pas disponible pour le moment."
+  pas-installe: "&7&l« &c&lSH &8&l» &7Ce parcours n'est pas disponible pour le moment."
+  complet: "&7&l« &c&lSH &8&l» &7Le parcours est &ccomplet&7, réessayez dans un instant."
+  monde-interdit: "&7&l« &c&lSH &8&l» &7Vous ne pouvez pas lancer le parcours depuis ce monde."
+  pas-maintenant: "&7&l« &c&lSH &8&l» &7Posez-vous d'abord : ni vol, ni monture, ni élytres."
+  zone-inconnue: "&7&l« &c&lSH &8&l» &7Zone introuvable : &c{zone}&7."
+  pas-en-partie: "&7&l« &c&lSH &8&l» &7Vous n'êtes pas en mode parcours."
+  # Protections pendant une partie (vide : aucun message)
+  bloc:
+    pose: ""
+    casse: ""
+  commande-refusee: "&7&l« &c&lSH &8&l» &7Pas de commande pendant le parcours, laissez-vous tomber pour l'arrêter."
+  usage: "&b/jumpsecret &7[&bstart&7|&bquitter&7|&btop&7|&bliste&7]"
+  # /jumpsecret top
+  top-entete: "&9Meilleurs scores :"
+  top-entete-page: "&9Meilleurs scores {zone} &7(page {page}/{pages}, {nombre} joueurs) :"
+  top-ligne: "&a{rang}. &6{joueur} &e{score} jumps"
+  top-vide: "&7Personne n'a encore joué."
+  # /jumpsecret liste
+  liste-entete: "&9Joueurs en parcours :"
+  liste-ligne: "&6{joueur} &7- &e{score} jumps &8({zone})"
+  liste-vide: "&7Personne n'est en parcours."
+  # /parkour endless
+  admin:
+    usage: "&b/parkour endless <zone|portal|start|stop|reset|top|list>"
+    usage-zone: "&cUsage: /parkour endless zone <nom> <create|pos1|pos2|chute|difficulte <d>|max <n>|remove|info>"
+    usage-portail: "&cUsage: /parkour endless portal <nom> <add [zone]|remove>"
+    usage-start: "&cUsage: /parkour endless start <joueur> [zone]"
+    usage-stop: "&cUsage: /parkour endless stop <joueur>"
+    usage-reset: "&cUsage: /parkour endless reset <joueur> [zone]"
+    usage-difficulte: "&cDifficultés : facile, moyen, difficile, expert, progressive."
+    usage-max: "&cUsage: /parkour endless zone <nom> max <nombre> (0 : sans limite)"
+    aucune-zone: "&7Aucune zone. Créez-en une avec &b/parkour endless zone <nom> create&7."
+    partie-blocs: "&7Blocs de &a{joueur} &7: &e{blocs}"
+    zone-ligne: "&7Zone &a{zone} &8({monde}) &7difficulté &e{difficulte}&7, &e{joueurs}&7 joueur(s), max &e{max}"
+    portail-ligne: "&7Portail &a{portail} &8({monde}) &7en &e{position} &7zone &e{zone}"
+    zone-existe: "&7&l« &c&lSH &8&l» &7La zone &c{zone} &7existe déjà."
+    zone-creee: "&7&l« &a&lSH &8&l» &7Zone &a{zone} &7créée à votre position : réglez ses deux coins avec pos1 et pos2."
+    coin-defini: "&7&l« &a&lSH &8&l» &7Coin &a{coin} &7de la zone &a{zone} &7défini à votre position."
+    chute-definie: "&7&l« &a&lSH &8&l» &7Point de retour de la zone &a{zone} &7défini à votre position."
+    difficulte-definie: "&7&l« &a&lSH &8&l» &7Zone &a{zone} &7en difficulté &e{difficulte}&7."
+    max-defini: "&7&l« &a&lSH &8&l» &7Zone &a{zone} &7: &e{max} &7joueur(s) au plus."
+    zone-supprimee: "&7&l« &a&lSH &8&l» &7Zone &a{zone} &7supprimée, avec ses portails."
+    zone-info: "&7Zone &a{zone} &8({monde}) &7coins &e{coin1} &7et &e{coin2}&7, difficulté &e{difficulte}&7, max &e{max}&7, retour &e{chute}"
+    portail-cree: "&7&l« &a&lSH &8&l» &7Portail &a{portail} &7posé à votre position."
+    portail-supprime: "&7&l« &a&lSH &8&l» &7Portail &a{portail} &7supprimé."
+    portail-inconnu: "&7&l« &c&lSH &8&l» &7Portail introuvable : &c{portail}&7."
+    joueur-absent: "&7&l« &c&lSH &8&l» &7Joueur introuvable : &c{joueur}&7."
+    joueur-inconnu: "&7&l« &c&lSH &8&l» &7Joueur inconnu du mode infini : &c{joueur}&7."
+    demarre: "&7&l« &a&lSH &8&l» &7Parcours lancé pour &a{joueur}&7."
+    pas-en-partie: "&7&l« &c&lSH &8&l» &a{joueur} &7n'est pas en parcours."
+    arrete: "&7&l« &a&lSH &8&l» &7Parcours de &a{joueur} &7arrêté."
+    reset: "&7&l« &a&lSH &8&l» &7Score de &a{joueur} &7retiré (il était de &e{score}&7)."
+    pas-de-score: "&7&l« &c&lSH &8&l» &a{joueur} &7n'a pas de score."

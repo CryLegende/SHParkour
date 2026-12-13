@@ -29,6 +29,9 @@ import java.util.logging.Level;
 
 public class ConfigManager {
 
+    /** Sections de config.yml qui sont du contenu : les entrées d'exemple du jar n'y sont jamais recopiées dans le fichier du serveur. */
+    private static final String[] CONTENUS_CONFIG = {"infini.recompenses.paliers", "infini.recompenses.scores"};
+
     private final SHParkour plugin;
     // Remplacés au rechargement, lus par tous les fils : volatile
     private volatile FileConfiguration mainConfig;
@@ -66,7 +69,7 @@ public class ConfigManager {
         YamlConfiguration newConfig;
         YamlConfiguration newMessages;
         try {
-            newConfig = FichierConfig.charger(plugin, "config.yml");
+            newConfig = FichierConfig.charger(plugin, "config.yml", CONTENUS_CONFIG);
         } catch (IOException | InvalidConfigurationException e) {
             plugin.getLogger().log(Level.SEVERE, "config.yml n'est pas un YAML valide, rechargement annulé : " + e.getMessage());
             return "config.yml";
@@ -81,7 +84,8 @@ public class ConfigManager {
         messages = newMessages;
         applyConfig();
         plugin.getParkourManager().reloadParkours();
-        return null;
+        // Zones, portails et réglages du mode infini ; les parties en cours gardent ceux de leur départ
+        return plugin.getInfini().charger();
     }
 
     /** Ce qui se calcule une fois par lecture de config.yml. */
@@ -109,7 +113,7 @@ public class ConfigManager {
      */
     private YamlConfiguration loadOrDefaults(String name) {
         try {
-            return FichierConfig.charger(plugin, name);
+            return FichierConfig.charger(plugin, name, name.equals("config.yml") ? CONTENUS_CONFIG : new String[0]);
         } catch (IOException | InvalidConfigurationException e) {
             plugin.getLogger().log(Level.SEVERE, name + " illisible, valeurs du jar utilisées : " + e.getMessage());
             YamlConfiguration empty = new YamlConfiguration();

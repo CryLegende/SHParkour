@@ -3,7 +3,9 @@
 # ======================================================================== #
 #
 # Plugin : parcours de parkour avec plaques de pression (départ, checkpoints, arrivée), hologrammes
-# FancyHolograms, classements, récompenses de première arrivée, médailles de temps et protections pendant la course.
+# FancyHolograms, classements, récompenses de première arrivée, médailles de temps et protections pendant la course ;
+# et mode infini : des blocs qui apparaissent l'un après l'autre devant le joueur, envoyés à lui seul (section « infini »
+# en bas de ce fichier ; zones et portails dans infini.yml).
 # Chaque parcours a son fichier dans parkours/ (modèle : parkour_template.yml). Les textes envoyés aux joueurs sont
 # dans messages.yml.
 #
@@ -16,20 +18,23 @@
 #   /parkour create <nom>                    Crée un parcours.                      shparkour.admin.create
 #   /parkour delete <nom>                    Supprime un parcours.                  shparkour.admin.delete
 #   /parkour setup <nom> <option>            Place départ, arrivée, checkpoints...  shparkour.admin.setup
-#   /parkour reload                          Recharge config.yml, messages.yml et les parcours.   shparkour.admin.reload
+#   /parkour reload                          Recharge config.yml, messages.yml, infini.yml et les parcours.   shparkour.admin.reload
 #   /parkour resettime <parcours> <joueur>   Retire le meilleur temps d'un joueur.  shparkour.admin.resettime
 #   /parkour top <parcours> [page]           Classement complet.                    shparkour.admin.top
-#   /parkour import                          Avec SHNetwork : copie playerdata.yml dans la base.  shparkour.admin.import
+#   /parkour endless ...                     Mode infini, voir plus bas.            shparkour.admin.endless
+#   /jumpsecret [start|quitter|top|liste]    Mode infini, pour les joueurs.         shparkour.endless (tout le monde)
 #
-# Autre permission : shparkour.admin.bypass.commands (commandes autorisées pendant un parcours).
+# Autre permission : shparkour.admin.bypass.commands (commandes autorisées pendant un parcours ou une partie infinie).
 #
-# Plusieurs serveurs de jeu : les parcours sont dans des mondes qui n'existent que sur un seul serveur (par exemple
-# celui du spawn), c'est lui qui joue les parcours (et lui seul garde playerstates/, l'inventaire mis de côté pendant
-# la course). Avec SHNetwork (voir la section 'reseau' en bas du
-# fichier), les temps, les parcours terminés, les récompenses de checkpoint et les classements sont dans une base
-# partagée : les placeholders %shparkour_...% et /parkour top montrent les mêmes données sur tous les serveurs.
-# Sans SHNetwork, rien ne change : playerdata.yml reste sur ce serveur-là (et sur un autre serveur, les temps lus
-# par les placeholders ne seraient que ceux d'une copie de playerdata.yml qui n'est pas mise à jour).
+# Mode infini, commandes du staff (/parkour endless ...), permission shparkour.admin.endless.<sous-commande> :
+#   zone <nom> create|pos1|pos2|chute|difficulte <d>|max <n>|remove|info    Zones (voir infini.yml) : create pose la zone à votre
+#                                            position, pos1 et pos2 règlent les deux coins, chute le point de retour (la
+#                                            position exacte, regard compris). Toujours un joueur pour create, pos1, pos2, chute.
+#   portal <nom> add [zone]|remove           Portail : la case où vous êtes lance une partie (zone vide : la moins occupée).
+#   start <joueur> [zone]  /  stop <joueur>  Lance ou arrête la partie d'un joueur.
+#   reset <joueur> [zone]                    Retire le score d'un joueur (une zone, ou toutes).
+#   top [zone] [page]  /  list               Classement complet par pages ; parties en cours et zones.
+# Placeholders : %shparkour_infini_top_<n>_name|score|time% (et _<zone>_ avant top), %shparkour_infini_best|rank|games|score|playing%.
 #
 # ======================================================================== #
 
@@ -115,25 +120,99 @@ parkour-items:
       - "&7Cliquez pour voir les autres joueurs en transparence,"
       - "&7ou de nouveau normalement."
 
-# Mode réseau. Actif seulement si SHNetwork est installé et 'actif' vaut true : les temps, les parcours terminés
-# (récompense de première arrivée) et les récompenses de checkpoint de chaque joueur sont alors dans la base partagée
-# (tables shparkour_players, shparkour_times et shparkour_checkpoints) au lieu de playerdata.yml. Ils sont lus à la
-# connexion du joueur, une fois que l'autre serveur a fini de le sauvegarder, puis chaque arrivée est écrite aussitôt
-# (le meilleur temps ne s'écrit que s'il est plus petit). Les classements viennent de la base, gardés en mémoire pour
-# les placeholders. playerdata.yml n'est ni lu ni écrit : /parkour import le copie une fois dans la base, sans rien
-# écraser. Sans SHNetwork, rien de ceci n'est utilisé. Demande un redémarrage.
-reseau:
+# ======================================================================== #
+#                              Mode infini                                 #
+# ======================================================================== #
+# Les blocs du joueur ne sont jamais posés dans le monde : ils sont envoyés à lui seul, trois à la fois (celui sous ses pieds, le
+# suivant, un de plus). Le score est le nombre de blocs atteints ; il est gardé par zone dans playerdata.yml, avec la durée de la
+# partie. La partie s'arrête quand le joueur tombe, reste immobile, se téléporte, vole ou est porté ; il revient au point de chute
+# de la zone.
+infini:
+  # false : plus de nouvelle partie (celles en cours se terminent)
   actif: true
-  # Durée maximale, en secondes, pendant laquelle on attend que l'autre serveur ait fini de sauvegarder
-  # le joueur avant de lire ses données
-  attente-max-secondes: 10
-  # Canal du bus SHNetwork : chaque serveur y prévient les autres qu'un classement a changé ou qu'un temps a été retiré
-  canal: shparkour
-  # Intervalle, en secondes, entre deux relectures des classements en base (en plus de celle qui suit chaque changement)
-  cache-classements-secondes: 15
-  base-de-donnees:
-    url: "jdbc:mariadb://127.0.0.1:3306/minecraft"
-    utilisateur: shparkour
-    mot-de-passe: CHANGE_ME
-    # Délai maximal de connexion et de réponse de la base, en millisecondes
-    delai-ms: 3000
+
+  # Écart entre deux blocs, en blocs (2 = un bloc de vide entre les deux). Le bloc suivant est à cette distance sur X ou Z ; avec
+  # un écart de 4 ou moins il peut aussi être un cran plus haut ou plus bas, avec 5 jamais de dénivelé.
+  sauts:
+    facile: {min: 2, max: 2}
+    moyen: {min: 2, max: 3}
+    difficile: {min: 3, max: 4}
+    expert: {min: 4, max: 5}
+  # Zone en difficulté « progressive » : facile au début, puis chaque palier à partir de ce score
+  progression:
+    moyen: 10
+    difficile: 30
+    expert: 70
+
+  # Blocs envoyés au joueur (blocs pleins). Plusieurs : tirés au hasard.
+  blocs:
+    - PRISMARINE
+  # chaque : un bloc tiré à chaque saut ; depart : le même pendant toute la partie
+  choix-du-bloc: chaque
+  # Blocs envoyés d'avance après le bloc visé
+  blocs-devant: 1
+
+  # Sons (NONE : aucun) et particules (nombre pour chaque nouveau bloc), pour le joueur seul
+  sons:
+    saut: ENTITY_CHICKEN_EGG
+    debut: NONE
+    fin: NONE
+  particules:
+    type: CLOUD
+    nombre: 10
+
+  # Secondes sans bouger avant la fin de la partie (0 : jamais)
+  inactivite-secondes: 60
+  # Commandes permises pendant une partie, sans « / » ; vide : toutes. /jumpsecret l'est toujours.
+  commandes-autorisees: []
+  # Mondes où on ne peut pas lancer de partie
+  mondes-interdits: []
+  # Lignes de /jumpsecret top
+  top-affiches: 10
+
+  # Contrôles : le serveur ne sait pas qu'un joueur marche sur ces blocs, la partie vérifie elle-même
+  controle:
+    # Un saut compte quand le joueur est à moins de cette distance (blocs) du centre du bloc visé, au plus à hauteur-validation
+    # au-dessus de son dessus
+    distance-validation: 0.8
+    hauteur-validation: 1.5
+    # Temps minimal entre deux sauts comptés (ticks) : un saut ne se fait pas plus vite
+    delai-min-saut-ticks: 4
+    # Le joueur est tombé à plus de ce nombre de blocs sous le bloc où il est, ou sorti à plus de hauteur-au-dessus du plus haut
+    chute-sous-le-bloc: 1
+    hauteur-au-dessus: 3
+    # Partie arrêtée si le joueur reste en l'air plus longtemps (un saut dure moins d'une seconde)
+    vol-secondes: 2.0
+    # Téléportation de plus de cette distance (blocs) ou vers un autre monde : fin de partie
+    distance-teleportation: 10.0
+    # Les blocs sont renvoyés au joueur toutes les X secondes, au cas où un paquet les aurait effacés
+    renvoi-des-blocs-secondes: 2.0
+
+  # Récompenses : un message et des commandes à certains scores. Variables {player} {score} {record} (meilleur score du joueur avant la
+  # partie) {zone} ; « [p] » en tête d'une commande : jouée par le joueur, sinon par la console. Une entrée peut limiter à des
+  # zones (zones: [secret]) et exiger une permission (permission: nœud, ou !nœud pour l'interdire).
+  recompenses:
+    # immediat : à chaque palier ; fin : les commandes sont jouées à la fin de la partie (les messages restent immédiats)
+    moment: immediat
+    # Tous les N sauts (la clé). message-record remplace message quand le score dépasse le record du joueur.
+    paliers:
+      "10":
+        message: "&7&l« &e&lSH &8&l» &e{score} &7sauts ! &7Votre record est &e{record}&7."
+        message-record: "&7&l« &e&lSH &8&l» &e{score} &7sauts ! &6&lNouveau record !"
+        commandes: []
+    # Au score exact. premiere-fois : seulement si le score dépasse le record du joueur.
+    scores:
+      "1":
+        message: ""
+        premiere-fois: true
+        commandes: []
+    # Une fois par partie, quand le score dépasse celui du premier du classement
+    record-serveur:
+      message: "&8&l« &a&lSH &8&l» &7Vous êtes actuellement premier du classement."
+      commandes: []
+    debut:
+      message: ""
+      commandes: []
+    fin:
+      message: ""
+      commandes: []
