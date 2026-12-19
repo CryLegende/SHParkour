@@ -11,7 +11,7 @@ respawn: null
 end-spawn: null
 checkpoints: []
 
-max-time: 600 # (10 minutes par defaut)
+max-time: 2400 # (40 minutes par défaut)
 
 # --- Configuration des plaques de pression ---
 # Vous pouvez utiliser n'importe quel type de plaque de pression de Minecraft.
