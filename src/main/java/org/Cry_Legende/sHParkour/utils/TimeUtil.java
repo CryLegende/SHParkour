@@ -19,4 +19,21 @@ public class TimeUtil {
         // On formate le double pour avoir exactement 3 décimales
         return String.format(Locale.ROOT, "%.3f", seconds);
     }
+
+    /**
+     * Un temps à lire d'un coup d'œil, avec son unité : « 58,42 s » sous la minute, « 5 min 12,45 s » au-delà.
+     *
+     * @param millis Le temps en millisecondes, négatif quand il n'y en a pas.
+     * @param aucun  Texte rendu sans temps.
+     * @param court  Format sous la minute ({s} secondes).
+     * @param longue Format à partir d'une minute ({m} minutes, {s} secondes).
+     */
+    public static String duree(long millis, String aucun, String court, String longue) {
+        if (millis < 0) {
+            return aucun;
+        }
+        long centiemes = millis / 10;
+        String secondes = String.format(Locale.FRANCE, "%.2f", (centiemes % 6000) / 100.0);
+        return (centiemes < 6000 ? court : longue).replace("{m}", String.valueOf(centiemes / 6000)).replace("{s}", secondes);
+    }
 }

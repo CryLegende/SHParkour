@@ -20,10 +20,11 @@ import java.util.regex.Pattern;
 /**
  * Placeholders (le nom du parcours peut contenir des "_") :
  * <ul>
+ *     <li>%shparkour_&lt;parcours&gt;_duration% : meilleur temps du joueur, avec son unité (« 5 min 12,45 s »), un tiret sans temps</li>
  *     <li>%shparkour_&lt;parcours&gt;_time_formatted% : meilleur temps du joueur (secondes, 3 décimales)</li>
  *     <li>%shparkour_&lt;parcours&gt;_time_ms% : meilleur temps du joueur en millisecondes</li>
  *     <li>%shparkour_&lt;parcours&gt;_rank% : position du joueur au classement</li>
- *     <li>%shparkour_&lt;parcours&gt;_top_&lt;n&gt;_name|time|ms% : n-ième du classement</li>
+ *     <li>%shparkour_&lt;parcours&gt;_top_&lt;n&gt;_name|duration|time|ms% : n-ième du classement</li>
  *     <li>%shparkour_&lt;parcours&gt;_medals% : nombre de médailles de temps obtenues par le joueur</li>
  *     <li>%shparkour_&lt;parcours&gt;_medal% : sa médaille la plus difficile (nom sans couleur), N/A sinon</li>
  * </ul>
@@ -41,10 +42,10 @@ import java.util.regex.Pattern;
  */
 public class ParkourExpansion extends PlaceholderExpansion {
 
-    private static final Pattern TOP = Pattern.compile("^(.+)_top_(\\d+)_(name|time|ms)$");
+    private static final Pattern TOP = Pattern.compile("^(.+)_top_(\\d+)_(name|duration|time|ms)$");
     private static final Pattern TOP_INFINI = Pattern.compile("^(?:(.+)_)?top_(\\d+)_(name|score|time)$");
     private static final Pattern PERSO_INFINI = Pattern.compile("^(?:(.+)_)?(best|rank|games|score|playing)$");
-    private static final Pattern PERSONAL = Pattern.compile("^(.+)_(time_formatted|time_ms|rank|medals|medal)$");
+    private static final Pattern PERSONAL = Pattern.compile("^(.+)_(duration|time_formatted|time_ms|rank|medals|medal)$");
 
     private final SHParkour plugin;
 
@@ -94,6 +95,7 @@ public class ParkourExpansion extends PlaceholderExpansion {
             String parkour = personal.group(1);
             long time = data.getBestTime(player.getUniqueId(), parkour);
             return switch (personal.group(2)) {
+                case "duration" -> duree(time);
                 case "time_formatted" -> time < 0 ? none : TimeUtil.formatTime(time);
                 case "time_ms" -> time != -1 ? String.valueOf(time) : none;
                 case "medals" -> String.valueOf(medalCount(data, player, parkour));
@@ -185,6 +187,12 @@ public class ParkourExpansion extends PlaceholderExpansion {
         return best == null ? none : Couleurs.retirer(Couleurs.colorer(best.name()));
     }
 
+    /** Un temps lisible, unité comprise, selon les formats de messages.yml ; un temps absent a le sien, sans unité. */
+    private String duree(long millis) {
+        return TimeUtil.duree(millis, plugin.getConfigManager().getText("placeholders.duree-aucune"),
+            plugin.getConfigManager().getText("placeholders.duree-courte"), plugin.getConfigManager().getText("placeholders.duree-longue"));
+    }
+
     private String topValue(PlayerDataManager data, String parkour, String rankText, String type, String none) {
         int rank;
         try {
@@ -194,7 +202,7 @@ public class ParkourExpansion extends PlaceholderExpansion {
         }
         List<PlayerDataManager.Entry> entries = data.getLeaderboard(parkour).entries();
         if (rank < 1 || rank > entries.size()) {
-            return none;
+            return type.equals("duration") ? duree(-1) : none;
         }
         PlayerDataManager.Entry entry = entries.get(rank - 1);
         return switch (type) {
@@ -202,6 +210,7 @@ public class ParkourExpansion extends PlaceholderExpansion {
                 String name = data.getName(entry.uuid());
                 yield name != null ? name : plugin.getConfigManager().getText("placeholders.inconnu");
             }
+            case "duration" -> duree(entry.time());
             case "time" -> TimeUtil.formatTime(entry.time());
             default -> String.valueOf(entry.time());
         };

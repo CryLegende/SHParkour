@@ -42,6 +42,11 @@ top:
 placeholders:
   aucun: "N/A"
   inconnu: "Inconnu"
+  # Temps à lire d'un coup d'œil (%shparkour_<parcours>_duration% et _top_<n>_duration%) : pas de temps, moins d'une minute, plus
+  # d'une minute ({m} minutes, {s} secondes)
+  duree-aucune: "—"
+  duree-courte: "{s} s"
+  duree-longue: "{m} min {s} s"
   # Mode infini : rien à afficher (place vide du classement), temps d'une partie ({m} minutes, {s} secondes), score hors partie
   infini-aucun: "---"
   infini-temps: "{m}m {s}s"

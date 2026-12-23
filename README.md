@@ -35,10 +35,11 @@ Une commande de récompense (arrivée, checkpoint, médaille) qui échoue est é
 
 | Placeholder | Valeur |
 |---|---|
+| `%shparkour_<parcours>_duration%` | Meilleur temps du joueur, avec son unité (`19,85 s`, `5 min 12,45 s`), `—` sans temps |
 | `%shparkour_<parcours>_time_formatted%` | Meilleur temps du joueur, en secondes (`19.850`), `N/A` sinon |
 | `%shparkour_<parcours>_time_ms%` | Meilleur temps du joueur en millisecondes |
 | `%shparkour_<parcours>_rank%` | Position du joueur au classement |
-| `%shparkour_<parcours>_top_<n>_name%` / `_time%` / `_ms%` | n-ième du classement |
+| `%shparkour_<parcours>_top_<n>_name%` / `_duration%` / `_time%` / `_ms%` | n-ième du classement |
 | `%shparkour_<parcours>_medals%` | Nombre de médailles de temps obtenues par le joueur |
 | `%shparkour_<parcours>_medal%` | Sa médaille la plus difficile (nom sans couleur), `N/A` sinon |
 
