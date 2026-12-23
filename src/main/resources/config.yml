@@ -60,6 +60,14 @@ effets-interdits:
 # Sauvegarde de playerdata.yml pendant que le serveur tourne, toutes les X minutes. 0 = seulement aux départs et à l'arrêt.
 sauvegarde-minutes: 5
 
+# Joueur qui perd la première place d'un parcours : il l'apprend tout de suite, ou à sa prochaine connexion (textes « detrone » de
+# messages.yml). Le bouton qui y ramène se règle dans le fichier de chaque parcours (section « retour »).
+detrone:
+  # false : rien n'est dit
+  actif: true
+  # Délai après la connexion, en ticks (20 = 1 seconde)
+  delai-connexion-ticks: 100
+
 hologrammes:
   # Distance, en blocs, à laquelle un joueur fait apparaître les hologrammes d'un parcours
   distance-apparition: 50

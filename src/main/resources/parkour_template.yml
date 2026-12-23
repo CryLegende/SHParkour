@@ -13,6 +13,13 @@ checkpoints: []
 
 max-time: 2400 # (40 minutes par défaut)
 
+# --- Retour au parcours (optionnel) ---
+# Bouton du message d'un joueur qui perd la première place : la commande qu'il lance en cliquant, et la permission qu'il lui faut
+# (vide : aucune). Sans commande, ou sans la permission (warp fermé hors d'une fête), pas de bouton.
+retour:
+  commande: ""
+  permission: ""
+
 # --- Configuration des plaques de pression ---
 # Vous pouvez utiliser n'importe quel type de plaque de pression de Minecraft.
 # Exemples: STONE_PRESSURE_PLATE, OAK_PRESSURE_PLATE,

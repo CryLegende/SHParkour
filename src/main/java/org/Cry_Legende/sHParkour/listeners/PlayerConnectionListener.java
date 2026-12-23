@@ -32,6 +32,7 @@ public class PlayerConnectionListener implements Listener {
             parkourManager.endParkour(player, false);
         }
         parkourManager.hideFromParkourViewers(player);
+        parkourManager.tellDethroningLater(player);
     }
 
     @EventHandler

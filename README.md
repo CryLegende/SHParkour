@@ -73,6 +73,28 @@ Sous le message d'arrivée, le joueur lit une seule ligne : « Nouveau record ! 
 médaille, la première arrivée n'ajoute rien. Les textes sont les clés `arrivee.record-battu`, `arrivee.record-non-battu` et 
 `arrivee.prochaine-medaille` de `messages.yml` (variables `{time}`, `{record}`, `{ecart}`, `{medal}`, `{de}`, `{seuil}`). 
 
+## Temps aux checkpoints
+
+Le message d'un checkpoint donne le temps de la course à ce point et l'écart avec le record du joueur au même point, en vert quand il
+est en avance, en rouge en retard : « Checkpoint #2 atteint ! 2,77 s (-0,76 s) ». Les temps de passage du record sont gardés dans
+`playerdata.yml` (`passages`). Sans record, avec un record d'avant cette mesure ou quand le nombre de checkpoints a changé depuis, le
+temps est seul. Textes : `checkpoint-temps.seul`, `.avance` et `.retard` de `messages.yml`.
+
+## Première place perdue
+
+Un joueur qui perd la première place d'un parcours l'apprend tout de suite, ou à sa prochaine connexion (`detrone` de `config.yml` et de
+`messages.yml`) : qui est premier maintenant, et de combien. Plusieurs places perdues pendant son absence : seule la dernière est dite.
+Rien n'est dit s'il est redevenu premier entre-temps, ou si le temps qui l'avait battu a été retiré.
+
+Un bouton le ramène au parcours si le fichier du parcours a un `retour` : la commande lancée au clic, et la permission qu'il faut au
+joueur. Avec la permission d'un warp ouvert seulement pendant une fête, le bouton disparaît avec elle.
+
+```yaml
+retour:
+  commande: "warp jump"
+  permission: "essentials.warps.jump"
+```
+
 ## Objets reçus pendant un parcours
 
 L'inventaire du joueur est mis de côté dans `playerstates/` pendant la course. Un objet qui arrive dans l'inventaire de parcours (clé de vote, lot d'un autre plugin, objet ramassé) en est retiré dès qu'il est vu (toutes les 10 ticks), ajouté au fichier d'état et rendu à la fin du parcours, après l'inventaire (fini, quitté, déconnexion, arrêt du serveur). Le joueur est prévenu à l'arrivée et au retour (messages.yml, `objets-recus.*`). Les autres plugins peuvent donc donner leurs récompenses directement. Les objets du parcours portent une marque de données (`shparkour:item`) ; les objets d'interface d'autres plugins listés dans `objets-recus.ignorer` (par défaut la case de pages de SHInventoryPages) restent en place. Une marque de session posée sur le joueur évite de compter deux fois ses objets après un arrêt brutal.
@@ -178,6 +200,11 @@ players:
       usine: 19850          # meilleur temps en ms
     record-dates:
       usine: 1761955200000  # date du record (epoch ms)
+    passages:
+      usine: [6420, 13980]  # temps à chaque checkpoint de la course du record, en ms
+    detrone:                # première place perdue pendant son absence, pas encore dite
+      parcours: usine
+      nom: Usine
     completed: [usine]      # parcours déjà terminés : récompense de première fois acquise
     checkpoint-rewards:
       easter: [0, 1]        # récompenses de checkpoint déjà données

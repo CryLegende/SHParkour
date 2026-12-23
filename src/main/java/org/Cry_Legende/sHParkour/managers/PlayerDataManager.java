@@ -34,6 +34,8 @@ import java.util.logging.Level;
  *     name: Pseudo                 # dernier pseudo connu (classements, /parkour resettime hors ligne)
  *     best-times: {usine: 19850}   # meilleur temps en ms
  *     record-dates: {usine: ...}   # date (epoch ms) du meilleur temps
+ *     passages: {usine: [6420]}    # temps à chaque checkpoint de la course du meilleur temps, en ms
+ *     detrone: {parcours: usine, nom: Usine}   # première place perdue pendant son absence, à lui dire (la dernière seulement)
  *     completed: [usine]           # parcours déjà terminés : la récompense de première fois est acquise
  *     checkpoint-rewards: {...}    # récompenses de checkpoint déjà données ; les médailles de temps y sont aussi (index 1000 + position)
  *     infini: {secret: {score: 63, secondes: 119, date: ...}}   # meilleur score du mode infini, par zone
@@ -53,8 +55,15 @@ public class PlayerDataManager {
         static final Leaderboard EMPTY = new Leaderboard(List.of(), Map.of());
     }
 
-    /** Résultat d'une arrivée : ancien record (-1 s'il n'y en avait pas) et première arrivée ou non. */
-    public record FinishResult(long previousBest, boolean newBest, boolean firstCompletion) {
+    /**
+     * Résultat d'une arrivée : ancien record (-1 s'il n'y en avait pas), première arrivée ou non, et le joueur à qui elle prend la
+     * première place du classement (null si elle ne la prend à personne).
+     */
+    public record FinishResult(long previousBest, boolean newBest, boolean firstCompletion, @Nullable UUID dethroned) {
+    }
+
+    /** Première place perdue pendant l'absence d'un joueur : nom interne et nom affiché du parcours. */
+    public record Dethroning(String parkour, String displayName) {
     }
 
     /**
@@ -92,6 +101,8 @@ public class PlayerDataManager {
     private final File playerDataFile;
     private final Map<UUID, Map<String, Long>> bestTimes = new ConcurrentHashMap<>();
     private final Map<UUID, Map<String, Long>> recordDates = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<String, List<Long>>> passages = new ConcurrentHashMap<>();
+    private final Map<UUID, Dethroning> dethronings = new ConcurrentHashMap<>();
     private final Map<UUID, Set<String>> completed = new ConcurrentHashMap<>();
     private final Map<UUID, Map<String, Set<Integer>>> claimedCheckpointRewards = new ConcurrentHashMap<>();
     private final Map<UUID, String> names = new ConcurrentHashMap<>();
@@ -157,6 +168,22 @@ public class PlayerDataManager {
             dates.keySet().retainAll(times.keySet());
             if (!dates.isEmpty()) {
                 recordDates.put(uuid, dates);
+            }
+
+            ConfigurationSection passagesSection = section.getConfigurationSection("passages");
+            if (passagesSection != null) {
+                Map<String, List<Long>> read = new ConcurrentHashMap<>();
+                for (String parkour : passagesSection.getKeys(false)) {
+                    read.put(parkour.toLowerCase(Locale.ROOT), List.copyOf(passagesSection.getLongList(parkour)));
+                }
+                read.keySet().retainAll(times.keySet());
+                if (!read.isEmpty()) {
+                    passages.put(uuid, read);
+                }
+            }
+            String lost = section.getString("detrone.parcours");
+            if (lost != null) {
+                dethronings.put(uuid, new Dethroning(lost, section.getString("detrone.nom", lost)));
             }
 
             // Fichiers d'avant "completed" : un joueur qui a un temps a déjà touché la récompense de première fois.
@@ -311,6 +338,15 @@ public class PlayerDataManager {
             if (dates != null) {
                 dates.forEach((parkour, date) -> config.set(base + ".record-dates." + parkour, date));
             }
+            Map<String, List<Long>> playerPassages = passages.get(uuid);
+            if (playerPassages != null) {
+                playerPassages.forEach((parkour, list) -> config.set(base + ".passages." + parkour, list));
+            }
+            Dethroning lost = dethronings.get(uuid);
+            if (lost != null) {
+                config.set(base + ".detrone.parcours", lost.parkour());
+                config.set(base + ".detrone.nom", lost.displayName());
+            }
             Set<String> done = completed.get(uuid);
             if (done != null && !done.isEmpty()) {
                 config.set(base + ".completed", done.stream().sorted().toList());
@@ -393,21 +429,63 @@ public class PlayerDataManager {
         return dates == null ? 0L : dates.getOrDefault(parkourName.toLowerCase(Locale.ROOT), 0L);
     }
 
-    /** Enregistre une arrivée : met à jour le record si le temps est meilleur et marque le parcours comme terminé. */
-    public FinishResult recordFinish(UUID uuid, String name, String parkourName, long time) {
+    /** Temps à chaque checkpoint de la course du record, vide sans record ou pour un record d'avant leur mesure. */
+    public List<Long> getPassages(UUID uuid, String parkourName) {
+        Map<String, List<Long>> own = passages.get(uuid);
+        return own == null ? List.of() : own.getOrDefault(parkourName.toLowerCase(Locale.ROOT), List.of());
+    }
+
+    /** Note la première place perdue par un joueur absent ; remplace celle qu'on ne lui a pas encore dite. */
+    public void setDethroning(UUID uuid, Dethroning lost) {
+        dethronings.put(uuid, lost);
+        dirty = true;
+    }
+
+    public boolean hasDethroning(UUID uuid) {
+        return dethronings.containsKey(uuid);
+    }
+
+    /** Prend (et oublie) la première place perdue pendant l'absence de ce joueur, ou null. */
+    @Nullable
+    public Dethroning takeDethroning(UUID uuid) {
+        Dethroning lost = dethronings.remove(uuid);
+        if (lost != null) {
+            dirty = true;
+        }
+        return lost;
+    }
+
+    @Nullable
+    private UUID leader(String parkour) {
+        List<Entry> entries = getLeaderboard(parkour).entries();
+        return entries.isEmpty() ? null : entries.getFirst().uuid();
+    }
+
+    /**
+     * Enregistre une arrivée : met à jour le record si le temps est meilleur et marque le parcours comme terminé.
+     *
+     * @param runPassages temps à chaque checkpoint de cette course
+     */
+    public FinishResult recordFinish(UUID uuid, String name, String parkourName, long time, List<Long> runPassages) {
         String parkour = parkourName.toLowerCase(Locale.ROOT);
         rememberName(uuid, name);
         long previous = getBestTime(uuid, parkour);
         boolean newBest = previous == -1 || time < previous;
         long now = System.currentTimeMillis();
+        UUID dethroned = null;
         if (newBest) {
+            UUID before = leader(parkour);
             bestTimes.computeIfAbsent(uuid, ignored -> new ConcurrentHashMap<>()).put(parkour, time);
             recordDates.computeIfAbsent(uuid, ignored -> new ConcurrentHashMap<>()).put(parkour, now);
+            passages.computeIfAbsent(uuid, ignored -> new ConcurrentHashMap<>()).put(parkour, List.copyOf(runPassages));
             leaderboards.remove(parkour);
+            if (before != null && !before.equals(uuid) && uuid.equals(leader(parkour))) {
+                dethroned = before;
+            }
         }
         boolean first = completed.computeIfAbsent(uuid, ignored -> ConcurrentHashMap.newKeySet()).add(parkour);
         dirty = true;
-        return new FinishResult(previous, newBest, first);
+        return new FinishResult(previous, newBest, first, dethroned);
     }
 
     /** Classement trié du parcours (mis en cache jusqu'au prochain changement de temps). */
@@ -460,6 +538,10 @@ public class PlayerDataManager {
             if (dates.isEmpty()) {
                 recordDates.remove(uuid);
             }
+        }
+        Map<String, List<Long>> own = passages.get(uuid);
+        if (own != null) {
+            own.remove(parkour);
         }
         leaderboards.remove(parkour);
         dirty = true;

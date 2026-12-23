@@ -85,6 +85,12 @@ arrivee:
   record-non-battu: "&7Votre record est &a{record} &8(&7à &a{ecart} s&8)"
   prochaine-medaille: "&7Médaille {de}{medal}&7 sous &a{seuil} s&7."
 checkpoint-reached: "&7&l« &a&lSH &8&l» &7Checkpoint &a#{index} &7atteint !"
+# Suite de cette ligne : {temps} de la course à ce point, et {ecart} avec le record du joueur au même point (avance en vert, retard
+# en rouge). seul : pas encore de record, ou record d'avant la mesure des points de passage. Formats : placeholders.duree-*.
+checkpoint-temps:
+  seul: " &f{temps}"
+  avance: " &f{temps} &8(&a-{ecart}&8)"
+  retard: " &f{temps} &8(&c+{ecart}&8)"
 checkpoints-missing: "&7&l« &c&lSH &8&l» &7Vous devez passer &ctous les checkpoints &7avant de finir !"
 time-expired: "&7&l« &c&lSH &8&l» &7Temps écoulé ! Vous avez été retiré du parcours &c{parkour}&7."
 parkour-not-configured: "&7&l« &c&lSH &8&l» &7Le parcours &c{parkour} &7n'est pas encore configuré (pas de départ)."
@@ -105,6 +111,13 @@ protection:
   command-denied: "&7&l« &c&lSH &8&l» &7Vous ne pouvez pas utiliser cette commande pendant un parcours."
   # Joueur devenu passager (monture, véhicule, assis sur un autre joueur) : il sort du parcours.
   vehicle-denied: "&7&l« &c&lSH &8&l» &7Vous ne pouvez pas être &cporté &7pendant un parcours : vous l'avez quitté."
+
+# Joueur qui perd la première place d'un parcours, lu tout de suite ou à sa prochaine connexion (la dernière perdue seulement).
+# {player} = le nouveau premier, {ecart} = son avance. bouton : seulement si le parcours a un « retour » dans son fichier.
+detrone:
+  message: "&7&l« &e&lSH &8&l» &e{player} &7vous a pris la première place\n&7du parcours &e{parkour}&7, pour &e{ecart}&7."
+  bouton: "&8 • &e&l[Retourner au parcours]"
+  bouton-aide: "&7Aller au parcours &e{parkour}"
 
 # Médailles de temps (clé « medailles » du fichier d'un parcours)
 medal-earned: "&7&l« &a&lSH &8&l» &7Médaille {medal}&7 obtenue sur &b{parkour}&7 !"

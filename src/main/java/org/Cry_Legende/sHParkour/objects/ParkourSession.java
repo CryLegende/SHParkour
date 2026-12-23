@@ -2,7 +2,9 @@ package org.Cry_Legende.sHParkour.objects;
 
 import org.bukkit.Location;
 
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -18,6 +20,8 @@ public class ParkourSession {
     private volatile boolean playersVisible;
     private volatile Location lastSafeLocation;
     private final String worldName; // monde où le parcours a commencé
+    /** Temps écoulé à chaque checkpoint de cette course, dans l'ordre, en millisecondes. */
+    private final List<Long> passages = new CopyOnWriteArrayList<>();
 
     public ParkourSession(UUID playerUUID, Parkour parkour, Location startLocation) {
         this.playerUUID = playerUUID;
@@ -32,6 +36,7 @@ public class ParkourSession {
     public void resetTime() {
         this.startNanos = System.nanoTime();
         this.lastCheckpoint = -1;
+        this.passages.clear();
     }
 
     public UUID getPlayerUUID() {
@@ -63,8 +68,17 @@ public class ParkourSession {
         return worldName;
     }
 
-    public void setLastCheckpoint(int lastCheckpoint) {
-        this.lastCheckpoint = lastCheckpoint;
+    /** Checkpoint franchi : rend le temps écoulé à ce point. */
+    public long passCheckpoint(int checkpoint) {
+        long time = getElapsedTime();
+        this.lastCheckpoint = checkpoint;
+        this.passages.add(time);
+        return time;
+    }
+
+    /** Temps de passage de la course, un par checkpoint franchi. */
+    public List<Long> getPassages() {
+        return List.copyOf(passages);
     }
 
     public void setPlayersVisible(boolean playersVisible) {

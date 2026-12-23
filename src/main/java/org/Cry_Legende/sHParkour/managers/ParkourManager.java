@@ -1,6 +1,7 @@
 package org.Cry_Legende.sHParkour.managers;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.Cry_Legende.sHInventoryPages.api.ISHInventoryPagesAPI;
@@ -12,6 +13,7 @@ import org.Cry_Legende.sHParkour.objects.MedalEvaluator;
 import org.Cry_Legende.sHParkour.objects.Parkour;
 import org.Cry_Legende.sHParkour.objects.ParkourIndex;
 import org.Cry_Legende.sHParkour.objects.ParkourSession;
+import org.Cry_Legende.sHParkour.objects.PassageCheckpoint;
 import org.Cry_Legende.sHParkour.objects.PlayerState;
 import org.Cry_Legende.sHParkour.utils.ParkourItems;
 import org.Cry_Legende.sHParkour.utils.LocationUtil;
@@ -306,7 +308,10 @@ public class ParkourManager {
             String formattedTime = TimeUtil.formatTime(time);
             player.sendMessage(plugin.getConfigManager().getMessage("parkour-finish").replace("{parkour}", parkour.getDisplayName()).replace("{time}", formattedTime));
             PlayerDataManager.FinishResult result = plugin.getPlayerDataManager()
-                .recordFinish(player.getUniqueId(), player.getName(), parkour.getInternalName(), time);
+                .recordFinish(player.getUniqueId(), player.getName(), parkour.getInternalName(), time, session.getPassages());
+            if (result.dethroned() != null) {
+                announceDethroning(result.dethroned(), parkour);
+            }
             // Écrit tout de suite (hors fil principal) : un arrêt brutal ne doit pas faire redonner la récompense de première arrivée
             plugin.getPlayerDataManager().savePlayerDataAsync();
             sendRecordLine(player, parkour, time, result.previousBest());
@@ -519,10 +524,73 @@ public class ParkourManager {
         ParkourSession session = getSession(player);
         if (session == null) return;
         if (checkpointIndex == session.getLastCheckpoint() + 1) {
-            session.setLastCheckpoint(checkpointIndex);
-            player.sendMessage(plugin.getConfigManager().getMessage("checkpoint-reached").replace("{index}", String.valueOf(checkpointIndex + 1)));
+            long time = session.passCheckpoint(checkpointIndex);
+            Parkour parkour = session.getParkour();
+            ConfigManager config = plugin.getConfigManager();
+            player.sendMessage(config.getMessage("checkpoint-reached").replace("{index}", String.valueOf(checkpointIndex + 1))
+                + PassageCheckpoint.suite(time, plugin.getPlayerDataManager().getPassages(player.getUniqueId(), parkour.getInternalName()),
+                    checkpointIndex, parkour.getCheckpointCount(), this::duration,
+                    new PassageCheckpoint.Textes(config.getText("checkpoint-temps.seul"), config.getText("checkpoint-temps.avance"),
+                        config.getText("checkpoint-temps.retard"))));
             handleCheckpointRewards(player, session.getParkour(), checkpointIndex);
         }
+    }
+
+    /** Un temps avec son unité, selon les formats de messages.yml (« 12,45 s »). */
+    private String duration(long millis) {
+        ConfigManager config = plugin.getConfigManager();
+        return TimeUtil.duree(millis, config.getText("placeholders.duree-aucune"), config.getText("placeholders.duree-courte"),
+            config.getText("placeholders.duree-longue"));
+    }
+
+    /** Une arrivée vient de prendre la première place : celui qui la perd le lit tout de suite, ou à sa prochaine connexion. */
+    private void announceDethroning(UUID former, Parkour parkour) {
+        if (!plugin.getConfigManager().getMainConfig().getBoolean("detrone.actif", true)) return;
+        PlayerDataManager.Dethroning lost = new PlayerDataManager.Dethroning(parkour.getInternalName(), parkour.getDisplayName());
+        Player online = Bukkit.getPlayer(former);
+        if (online != null) {
+            tellDethroning(online, lost);
+        } else {
+            plugin.getPlayerDataManager().setDethroning(former, lost);
+        }
+    }
+
+    /** Connexion : la dernière première place perdue pendant l'absence du joueur. */
+    public void tellDethroningLater(Player player) {
+        if (!plugin.getPlayerDataManager().hasDethroning(player.getUniqueId())) return;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!player.isConnected()) return; // reparti : dit à sa prochaine connexion
+            PlayerDataManager.Dethroning lost = plugin.getPlayerDataManager().takeDethroning(player.getUniqueId());
+            if (lost != null) tellDethroning(player, lost);
+        }, Math.max(1L, plugin.getConfigManager().getMainConfig().getLong("detrone.delai-connexion-ticks", 100L)));
+    }
+
+    /**
+     * Dit au joueur qui est premier maintenant et de combien. Rien s'il l'est redevenu, ou si un temps a été retiré par le staff depuis.
+     * Le bouton n'apparaît que si le parcours a une commande de retour (« retour » de son fichier) que ce joueur a le droit d'utiliser.
+     */
+    private void tellDethroning(Player player, PlayerDataManager.Dethroning lost) {
+        PlayerDataManager data = plugin.getPlayerDataManager();
+        long own = data.getBestTime(player.getUniqueId(), lost.parkour());
+        List<PlayerDataManager.Entry> ranking = data.getLeaderboard(lost.parkour()).entries();
+        if (own < 0 || ranking.isEmpty() || ranking.getFirst().time() >= own) return;
+        PlayerDataManager.Entry first = ranking.getFirst();
+        ConfigManager config = plugin.getConfigManager();
+        String name = data.getName(first.uuid());
+        LegacyComponentSerializer legacy = LegacyComponentSerializer.legacySection();
+        Component message = legacy.deserialize(config.getMessage("detrone.message")
+            .replace("{player}", name != null ? name : config.getText("placeholders.inconnu"))
+            .replace("{parkour}", lost.displayName()).replace("{ecart}", duration(own - first.time())));
+        Parkour parkour = getParkour(lost.parkour());
+        FileConfiguration file = parkour == null ? null : parkour.getConfig();
+        String command = file == null ? "" : file.getString("retour.commande", "");
+        String permission = file == null ? "" : file.getString("retour.permission", "");
+        if (!command.isBlank() && (permission.isBlank() || player.hasPermission(permission))) {
+            message = message.appendNewline().append(legacy.deserialize(config.getText("detrone.bouton"))
+                .hoverEvent(legacy.deserialize(config.getText("detrone.bouton-aide").replace("{parkour}", lost.displayName())))
+                .clickEvent(ClickEvent.runCommand(command.startsWith("/") ? command : "/" + command)));
+        }
+        player.sendMessage(message);
     }
 
     public Parkour getParkour(String name) {
