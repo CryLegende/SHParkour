@@ -255,6 +255,10 @@ public class ParkourManager {
             player.sendMessage(plugin.getConfigManager().getMessage("parkour-not-configured").replace("{parkour}", parkour.getDisplayName()));
             return;
         }
+        // Un autre plugin a déjà mis l'inventaire du joueur de côté (duel à équipement prêté, mini-jeu) : le parcours attend.
+        if (shInventoryPagesAPI != null && shInventoryPagesAPI.isPageSwitchingApiBlocked(player)) {
+            return;
+        }
         // Sans état sauvegardé, vider l'inventaire ferait perdre les objets du joueur.
         PlayerState state = plugin.getPlayerStateManager().saveState(player);
         if (state == null) {
