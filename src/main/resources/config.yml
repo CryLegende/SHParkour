@@ -47,8 +47,8 @@ actionbar-format: "&b&lPARKOUR {parkour_display_name} &r&8| &7Temps: &f{time}"
 
 fall-protection:
   enabled: true
-  # Le nombre de blocs que le joueur peut chuter en dessous de son dernier point de respawn
-  # avant d'être téléporté. Mettre à 0 pour désactiver.
+  # Nombre de blocs que le joueur peut tomber sous le dernier sol qu'il a touché avant d'être ramené à son checkpoint.
+  # 0 : pas de limite.
   max-fall-distance: 15.0
 
 # Effets de potion retirés à un joueur en parcours (message protection.effects-denied). Noms du jeu (speed, jump_boost...).
@@ -113,7 +113,7 @@ objets-recus:
   ignorer:
     - "shinventorypages:is_switcher"
 
-# Commandes bloquées pendant le parkour (en minuscules)
+# Commandes permises pendant un parcours, sans « / », en minuscules. Toutes les autres sont refusées, sauf /parkour.
 allowed-commands:
   - "m"
   - "mp"

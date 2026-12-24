@@ -1,35 +1,43 @@
-# Fichier de configuration pour un parcours SHParkour
-# Ne pas editer ce fichier directement. Il sert de modele.
+# Parcours « <nom> » (SHParkour)
+#
+# Les récompenses, les hologrammes et le retour se relisent dès que ce fichier change. Les points, les plaques, le temps maximal et les
+# médailles se relisent avec /parkour reload.
+#
+# Variables des hologrammes et des menus (PlaceholderAPI) :
+#   meilleur temps du joueur, avec ou sans unité : %shparkour_<nom>_duration%, %shparkour_<nom>_time_formatted%
+#   sa place au classement : %shparkour_<nom>_rank%
+#   premier du classement (puis top_2, top_3...) : %shparkour_<nom>_top_1_name%, %shparkour_<nom>_top_1_duration%
+#   nombre de médailles, et la plus difficile : %shparkour_<nom>_medals%, %shparkour_<nom>_medal%
 
 display-name: "Nouveau Parcours"
 
-# --- Locations ---
-# Ces valeurs seront remplies par les commandes de setup.
-start: null
-end: null
-respawn: null
-end-spawn: null
+# --- Points du parcours ---
+# start, end, respawn, end-spawn et checkpoints sont écrits par /parkour setup <nom> (setstart, setend, setrespawn, setendspawn,
+# addcheckpoint) : ne pas les changer à la main. respawn : où mènent « recommencer » et une chute avant le premier checkpoint.
+# end-spawn : où le joueur arrive quand il finit ou quitte.
 checkpoints: []
 
-max-time: 2400 # (40 minutes par défaut)
+# Temps maximal de la course, en secondes (2400 = 40 minutes) ; 0 : sans limite.
+max-time: 2400
 
-# --- Retour au parcours (optionnel) ---
+# --- Retour au parcours (facultatif) ---
 # Bouton du message d'un joueur qui perd la première place : la commande qu'il lance en cliquant, et la permission qu'il lui faut
 # (vide : aucune). Sans commande, ou sans la permission (warp fermé hors d'une fête), pas de bouton.
 retour:
   commande: ""
   permission: ""
 
-# --- Configuration des plaques de pression ---
-# Vous pouvez utiliser n'importe quel type de plaque de pression de Minecraft.
-# Exemples: STONE_PRESSURE_PLATE, OAK_PRESSURE_PLATE,
-# HEAVY_WEIGHTED_PRESSURE_PLATE (Or), LIGHT_WEIGHTED_PRESSURE_PLATE (Fer)
+# --- Plaques de pression ---
+# N'importe quelle plaque du jeu : STONE_PRESSURE_PLATE, OAK_PRESSURE_PLATE, LIGHT_WEIGHTED_PRESSURE_PLATE (or),
+# HEAVY_WEIGHTED_PRESSURE_PLATE (fer)...
 plates:
   start: "HEAVY_WEIGHTED_PRESSURE_PLATE"
   checkpoint: "STONE_PRESSURE_PLATE"
   end: "LIGHT_WEIGHTED_PRESSURE_PLATE"
 
 # --- Hologrammes (FancyHolograms) ---
+# offset-y : hauteur au-dessus de la plaque, en blocs. {parkour_display_name} : nom affiché ; {parkour_name} : nom du fichier ;
+# {checkpoint_index} : numéro du checkpoint.
 holograms:
   start:
     enabled: true
@@ -43,7 +51,7 @@ holograms:
     offset-y: 1.5
     lines:
       - "&a&lCheckpoint #{checkpoint_index}"
-      - "&7Continuez, vous y etes presque !"
+      - "&7Continuez, vous y êtes presque !"
   end:
     enabled: true
     offset-y: 1.5
@@ -55,19 +63,18 @@ holograms:
       - "&6#2 &7%shparkour_{parkour_name}_top_2_name% &f- &b%shparkour_{parkour_name}_top_2_time%"
       - "&e#3 &7%shparkour_{parkour_name}_top_3_name% &f- &b%shparkour_{parkour_name}_top_3_time%"
 
-# --- Recompenses de ligne d'arrivee ---
+# --- Récompenses d'arrivée ---
+# Commandes lancées par la console. first-time-only : true, une seule fois par joueur ; false, à chaque arrivée.
+# Variables : {player}, {parkour_display_name}
 rewards:
   enabled: true
   first-time-only: true
   commands:
     - "eco give {player} 100"
-    - "say {player} a termine le parcours {parkour_display_name} !"
+    - "say {player} a terminé le parcours {parkour_display_name} !"
 
-# --- Recompenses de checkpoint (optionnel) ---
-# Placeholders disponibles ici:
-# - {player}
-# - {parkour_display_name}
-# - {checkpoint_index}
+# --- Récompenses de checkpoint (facultatif) ---
+# Variables : {player}, {parkour_display_name}, {checkpoint_index}
 checkpoint-rewards:
   enabled: false
   first-time-only: true
@@ -75,16 +82,10 @@ checkpoint-rewards:
     - "eco give {player} 10"
     - "say {player} a atteint le checkpoint #{checkpoint_index} sur {parkour_display_name}"
 
-# --- Medailles de temps (optionnel) ---
-# Une medaille se gagne une fois par joueur quand une arrivee est faite en moins de 'temps-max' secondes ; une arrivee
-# rapide gagne d'un coup toutes les medailles atteintes. L'ordre de la liste ne change jamais (il identifie la
-# medaille) : ajouter les nouvelles a la fin.
-# Placeholders disponibles dans 'commandes':
-# - {player}
-# - {parkour_display_name}
-# - {medal} (nom sans couleur)
-# - {time} (temps formate) et {time_ms}
-medailles: []
+# --- Médailles de temps (facultatif) ---
+# Une médaille se gagne une fois par joueur, quand une arrivée est faite en moins de « temps-max » secondes ; une arrivée rapide gagne d'un
+# coup toutes les médailles atteintes. L'ordre de la liste ne change jamais (il identifie la médaille) : ajouter les nouvelles à la fin.
+# Variables des commandes : {player}, {parkour_display_name}, {medal} (nom sans couleur), {time} (temps formaté), {time_ms}
 # Exemple :
 # medailles:
 #   - nom: "&6Bronze"
@@ -95,3 +96,4 @@ medailles: []
 #     temps-max: 90
 #     commandes:
 #       - "eco give {player} 100"
+medailles: []

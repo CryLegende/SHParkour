@@ -267,39 +267,13 @@ public class ConfigManager {
             try (templateStream) {
                 templateContent = new String(templateStream.readAllBytes(), StandardCharsets.UTF_8);
             }
-
-            String placeholdersComment = buildPlaceholdersComment(parkourName.toLowerCase());
-            String fileContent = templateContent + System.lineSeparator() + placeholdersComment;
-            Files.writeString(parkourFile.toPath(), fileContent, StandardCharsets.UTF_8);
+            // Le modèle donne les variables de ce parcours avec son nom à la place de <nom>
+            Files.writeString(parkourFile.toPath(), templateContent.replace("<nom>", parkourName.toLowerCase()), StandardCharsets.UTF_8);
             return true;
         } catch (IOException e) {
             plugin.getLogger().log(Level.SEVERE, "Impossible de créer le fichier du parcours " + parkourName, e);
             return false;
         }
-    }
-
-    private String buildPlaceholdersComment(String parkourName) {
-        String lineSeparator = System.lineSeparator();
-        StringBuilder builder = new StringBuilder();
-        builder.append("# --- Placeholders utiles ---").append(lineSeparator);
-        builder.append("# Variables internes SHParkour:").append(lineSeparator);
-        builder.append("# - {player}").append(lineSeparator);
-        builder.append("# - {parkour_display_name}").append(lineSeparator);
-        builder.append("# - {checkpoint_index} (uniquement dans checkpoint-rewards)").append(lineSeparator);
-        builder.append("# - {medal}, {time}, {time_ms} (uniquement dans medailles)").append(lineSeparator);
-        builder.append("#").append(lineSeparator);
-        builder.append("# Placeholders PlaceholderAPI pour ce parcours:").append(lineSeparator);
-        builder.append("# - %shparkour_").append(parkourName).append("_time_formatted%").append(lineSeparator);
-        builder.append("# - %shparkour_").append(parkourName).append("_time_ms%").append(lineSeparator);
-        builder.append("# - %shparkour_").append(parkourName).append("_top_1_name%").append(lineSeparator);
-        builder.append("# - %shparkour_").append(parkourName).append("_top_1_time%").append(lineSeparator);
-        builder.append("# - %shparkour_").append(parkourName).append("_top_2_name%").append(lineSeparator);
-        builder.append("# - %shparkour_").append(parkourName).append("_top_2_time%").append(lineSeparator);
-        builder.append("# - %shparkour_").append(parkourName).append("_top_3_name%").append(lineSeparator);
-        builder.append("# - %shparkour_").append(parkourName).append("_top_3_time%").append(lineSeparator);
-        builder.append("# - %shparkour_").append(parkourName).append("_medals% (medailles obtenues)").append(lineSeparator);
-        builder.append("# - %shparkour_").append(parkourName).append("_medal% (la plus difficile)");
-        return builder.toString();
     }
 
     public boolean deleteParkourFile(String parkourName) {
