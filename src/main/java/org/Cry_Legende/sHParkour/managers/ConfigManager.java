@@ -103,6 +103,12 @@ public class ConfigManager {
             }
         }
         forbiddenEffects = List.copyOf(effects);
+        for (String item : OBJETS) {
+            if (mainConfig.getBoolean("parkour-items." + item + ".enabled") && itemSlot(item) < 0) {
+                plugin.getLogger().warning("config.yml, parkour-items." + item + ".slot : "
+                    + mainConfig.getString("parkour-items." + item + ".slot") + " n'est pas une case de la barre (0 à 8), objet non donné.");
+            }
+        }
         fallProtectionEnabled = mainConfig.getBoolean("fall-protection.enabled", true);
         maxFallDistance = mainConfig.getDouble("fall-protection.max-fall-distance", 8.0);
         double distance = mainConfig.getDouble("hologrammes.distance-apparition", 50);

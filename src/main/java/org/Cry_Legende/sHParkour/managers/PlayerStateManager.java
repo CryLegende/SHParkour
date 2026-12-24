@@ -45,11 +45,21 @@ public class PlayerStateManager {
      * @return l'état écrit, ou null s'il n'a pas pu l'être : le parcours ne doit alors pas démarrer.
      */
     public PlayerState saveState(Player player) {
-        if (stateFile(player).exists()) {
-            plugin.getLogger().warning("Un fichier d'état existait déjà pour " + player.getName() + ". Il va être écrasé.");
+        File previous = stateFile(player);
+        if (previous.exists() && !setAside(player, previous)) {
+            return null;
         }
         PlayerState state = new PlayerState(player);
         return write(player, state) ? state : null;
+    }
+
+    /** Un état d'une course d'avant, jamais rendu (fichier illisible) : c'est peut-être un inventaire entier, il est gardé de côté. */
+    private boolean setAside(Player player, File previous) {
+        File kept = new File(statesFolder, player.getUniqueId() + ".yml.garde-" + System.currentTimeMillis());
+        boolean moved = previous.renameTo(kept);
+        plugin.getLogger().severe("playerstates/" + previous.getName() + " (" + player.getName() + ") n'a jamais été rendu, "
+            + (moved ? "gardé sous le nom " + kept.getName() + " : inventaire à vérifier (/sauvegardes)." : "et ne peut pas être mis de côté : pas de parcours pour ce joueur."));
+        return moved;
     }
 
     /**

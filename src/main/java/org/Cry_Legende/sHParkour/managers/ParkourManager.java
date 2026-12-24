@@ -24,6 +24,7 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
@@ -267,18 +268,16 @@ public class ParkourManager {
         if (state == null) {
             return false;
         }
-        player.setGameMode(GameMode.ADVENTURE);
-        player.getInventory().clear();
-        ParkourItems.setSession(player, state.getToken());
-        player.setHealth(20.0);
-        player.setFoodLevel(20);
-        player.setSaturation(20f);
-        player.getActivePotionEffects().forEach(effect -> player.removePotionEffect(effect.getType()));
-        player.setAllowFlight(false);
-        player.setFlying(false);
-        giveParkourItems(player);
+        try {
+            prepare(player, state);
+        } catch (RuntimeException e) {
+            // Son inventaire est déjà vidé et il n'est pas en course : rendu tout de suite, pas à sa prochaine connexion
+            plugin.getLogger().log(Level.SEVERE, "Départ de " + player.getName() + " impossible, son inventaire lui est rendu", e);
+            afterRestore(player, plugin.getPlayerStateManager().restoreState(player));
+            return false;
+        }
         playerSessions.put(player.getUniqueId(), newSession.get());
-        // FixedMetadataValue est déprécié, mais cette métadonnée est lue par SHTempFly et SHDoubleJump (voir ACTIVE_METADATA_TAG)
+        // FixedMetadataValue est déprécié, mais cette métadonnée est lue par d'autres plugins (voir ACTIVE_METADATA_TAG)
         player.setMetadata(ACTIVE_METADATA_TAG, new FixedMetadataValue(plugin, true));
         if (shInventoryPagesAPI != null) {
             shInventoryPagesAPI.blockPageSwitching(player, INVENTORY_BLOCK_ID);
@@ -286,6 +285,20 @@ public class ParkourManager {
         PlayerDataManager data = plugin.getPlayerDataManager();
         data.removeInterruptedRun(player.getUniqueId(), data.getInterruptedRun(player.getUniqueId()));
         return true;
+    }
+
+    /** Remplace l'inventaire et l'état du joueur, déjà sauvegardés, par ceux d'une course. */
+    private void prepare(Player player, PlayerState state) {
+        player.setGameMode(GameMode.ADVENTURE);
+        player.getInventory().clear();
+        ParkourItems.setSession(player, state.getToken());
+        player.setHealth(Math.min(20.0, player.getAttribute(Attribute.MAX_HEALTH).getValue()));
+        player.setFoodLevel(20);
+        player.setSaturation(20f);
+        player.getActivePotionEffects().forEach(effect -> player.removePotionEffect(effect.getType()));
+        player.setAllowFlight(false);
+        player.setFlying(false);
+        giveParkourItems(player);
     }
 
     /**
@@ -739,20 +752,18 @@ public class ParkourManager {
 
     private void giveParkourItems(Player player) {
         player.getInventory().clear();
-        if (plugin.getConfigManager().getMainConfig().getBoolean("parkour-items.checkpoint.enabled"))
-            createParkourItem(player, "checkpoint");
-        if (plugin.getConfigManager().getMainConfig().getBoolean("parkour-items.restart.enabled"))
-            createParkourItem(player, "restart");
-        if (plugin.getConfigManager().getMainConfig().getBoolean("parkour-items.leave.enabled"))
-            createParkourItem(player, "leave");
-        if (plugin.getConfigManager().getMainConfig().getBoolean("parkour-items.toggle-players.enabled"))
-            createParkourItem(player, "toggle-players");
+        for (String item : ConfigManager.OBJETS) {
+            if (plugin.getConfigManager().getMainConfig().getBoolean("parkour-items." + item + ".enabled")) {
+                createParkourItem(player, item);
+            }
+        }
     }
 
     private void createParkourItem(Player player, String itemName) {
         String basePath = "parkour-items." + itemName;
         FileConfiguration config = plugin.getConfigManager().getMainConfig();
-        int slot = config.getInt(basePath + ".slot");
+        int slot = plugin.getConfigManager().itemSlot(itemName);
+        if (slot < 0) return;
         Material material = NomsJeu.materiau(config.getString(basePath + ".material", "STONE"), plugin.getLogger(),
             "config.yml, " + basePath + ".material");
         String name = config.getString(basePath + ".name", itemName);

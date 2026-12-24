@@ -123,8 +123,8 @@ allowed-commands:
   - "reply"
   - "mess"
 
-# Items donnés au joueur pendant le parkour
-# Slots: 0-8 pour la barre d'inventaire
+# Objets donnés au joueur pendant un parcours
+# slot : case de la barre, de 0 (à gauche) à 8
 parkour-items:
   checkpoint:
     enabled: true
