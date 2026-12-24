@@ -5,7 +5,7 @@ import org.Cry_Legende.sHParkour.objects.InterruptedRun;
 import org.Cry_Legende.sHParkour.objects.MedalEvaluator;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.jetbrains.annotations.Nullable;
 
@@ -26,6 +26,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Données persistantes des joueurs (playerdata.yml) :
@@ -143,18 +144,7 @@ public class PlayerDataManager {
     }
 
     public void loadPlayerData() {
-        if (!playerDataFile.exists()) {
-            try {
-                if (playerDataFile.createNewFile()) {
-                    plugin.getLogger().info("playerdata.yml cree.");
-                }
-            } catch (IOException e) {
-                plugin.getLogger().log(Level.SEVERE, "Impossible de creer playerdata.yml", e);
-            }
-        }
-        FileConfiguration config = YamlConfiguration.loadConfiguration(playerDataFile);
-
-        ConfigurationSection playersSection = config.getConfigurationSection("players");
+        ConfigurationSection playersSection = readFile(playerDataFile, plugin.getLogger()).getConfigurationSection("players");
         if (playersSection == null) {
             return;
         }
@@ -255,6 +245,27 @@ public class PlayerDataManager {
 
         plugin.getLogger().info("Données de " + bestTimes.size() + " joueurs chargées, " + scoresInfini.size() + " avec un score du mode infini.");
         resolveMissingNames();
+    }
+
+    /**
+     * Contenu du fichier, vide s'il n'existe pas. Un fichier illisible est gardé de côté : la sauvegarde suivante effacerait tous les
+     * temps, et chaque récompense de première arrivée serait redonnée.
+     */
+    static YamlConfiguration readFile(File file, Logger log) {
+        YamlConfiguration config = new YamlConfiguration();
+        if (!file.exists()) {
+            return config;
+        }
+        try {
+            config.load(file);
+            return config;
+        } catch (IOException | InvalidConfigurationException e) {
+            File kept = new File(file.getParentFile(), file.getName() + ".illisible");
+            log.log(Level.SEVERE, file.getName() + " illisible, gardé sous le nom " + kept.getName()
+                + " : les temps repartent de zéro tant qu'il n'est pas remis en place, serveur éteint", e);
+            file.renameTo(kept);
+            return new YamlConfiguration();
+        }
     }
 
     private static Map<String, Long> readLongs(@Nullable ConfigurationSection section) {

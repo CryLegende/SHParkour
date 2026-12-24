@@ -26,6 +26,7 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -35,11 +36,12 @@ import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -88,14 +90,12 @@ public class ParkourManager {
     public void loadParkours() {
         parkours.clear();
         pendingParkours.clear();
-        File parkoursFolder = plugin.getConfigManager().getParkoursFolder();
-        File[] files = parkoursFolder.listFiles((dir, name) -> name.endsWith(".yml"));
-        if (files == null) {
-            rebuildIndex();
-            return;
-        }
-        for (File file : files) {
-            loadParkour(file.getName().replace(".yml", ""));
+        for (String name : plugin.getConfigManager().parkourNames()) {
+            if (name.indexOf('.') < 0 && name.equals(name.toLowerCase(Locale.ROOT))) {
+                loadParkour(name);
+            } else {
+                plugin.getLogger().warning("parkours/" + name + ".yml n'est pas chargé : pas de majuscule ni de point dans son nom.");
+            }
         }
         rebuildIndex();
         plugin.getLogger().info(parkours.size() + " parcours ont été chargés.");
@@ -104,10 +104,17 @@ public class ParkourManager {
     }
 
     /**
-     * Crée le parcours si tous ses mondes sont chargés, sinon le met en attente sans toucher à son fichier.
+     * Crée le parcours si tous ses mondes sont chargés, sinon le met en attente sans toucher à son fichier. Un fichier illisible est nommé en
+     * console, son parcours n'existe pas tant qu'il n'est pas corrigé.
      */
     private void loadParkour(String parkourName) {
-        Set<String> missingWorlds = getMissingWorlds(parkourName);
+        Set<String> missingWorlds;
+        try {
+            missingWorlds = getMissingWorlds(plugin.getConfigManager().getParkourConfig(parkourName));
+        } catch (IOException | InvalidConfigurationException e) {
+            plugin.getLogger().severe(e.getMessage() + ". Ce parcours n'est pas chargé.");
+            return;
+        }
         if (!missingWorlds.isEmpty()) {
             pendingParkours.put(parkourName.toLowerCase(), missingWorlds);
             return;
@@ -117,10 +124,9 @@ public class ParkourManager {
         plugin.getBlockManager().placeParkourBlocks(parkour);
     }
 
-    /** Mondes cités par le fichier du parcours et pas encore chargés. */
-    private Set<String> getMissingWorlds(String parkourName) {
+    /** Mondes cités par le fichier d'un parcours et pas encore chargés. */
+    private static Set<String> getMissingWorlds(@Nullable FileConfiguration config) {
         Set<String> missing = new LinkedHashSet<>();
-        FileConfiguration config = plugin.getConfigManager().getParkourConfig(parkourName);
         if (config == null) return missing;
         List<String> serialized = new ArrayList<>(config.getStringList("checkpoints"));
         for (String key : List.of("start", "end", "respawn", "end-spawn")) {
@@ -164,7 +170,7 @@ public class ParkourManager {
             String name = parkour.getInternalName().toLowerCase();
             parkours.remove(name);
             // Le monde est encore chargé pendant l'événement : on l'ajoute à la main.
-            Set<String> missing = getMissingWorlds(name);
+            Set<String> missing = getMissingWorlds(parkour.getConfig());
             missing.add(world.getName());
             pendingParkours.put(name, missing);
         }

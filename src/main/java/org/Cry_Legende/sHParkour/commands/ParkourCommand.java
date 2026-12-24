@@ -12,10 +12,12 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -169,6 +171,15 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
         }
         if (parkour == null) {
             player.sendMessage(plugin.getConfigManager().getMessage("parkour-not-found").replace("{parkour}", parkourName));
+            return;
+        }
+        try {
+            plugin.getConfigManager().getParkourConfig(parkourName);
+        } catch (IOException | InvalidConfigurationException e) {
+            // Une faute en cours de modification à la main : rien n'est changé tant que le fichier ne peut pas être réécrit
+            plugin.getLogger().severe(e.getMessage());
+            player.sendMessage(plugin.getConfigManager().getMessage("setup.file-invalid")
+                .replace("{file}", "parkours/" + parkour.getInternalName().toLowerCase() + ".yml"));
             return;
         }
 

@@ -31,6 +31,8 @@ maisons de pain d'épice de SHCollectibles ramassées pendant un parcours.
 
 Une commande de récompense (arrivée, checkpoint, médaille) qui échoue est écrite en console avec la commande en cause : les suivantes, les médailles, le retour au point de fin et la remise des objets reçus pendant la course se font quand même. Une récompense de checkpoint est notée comme donnée avant ses commandes, comme une médaille. Chaque arrivée et chaque récompense notée sont écrites dans `playerdata.yml` tout de suite (hors du fil principal), en plus de la sauvegarde toutes les `sauvegarde-minutes` minutes et de celle à la déconnexion. Le fichier d'un parcours (`parkours/<nom>.yml`) est relu dès qu'il change pour les récompenses et les hologrammes ; les points, les plaques et les médailles se relisent avec `/parkour reload`.
 
+Un fichier abîmé n'est jamais écrasé. Celui d'un parcours : ses réglages d'avant restent, `/parkour reload` et `/parkour setup` refusent en le nommant ; au démarrage, ce parcours n'est pas chargé et la console donne la ligne à corriger. `playerdata.yml` et `infini.yml` sont gardés à côté, sous le même nom suivi de `.illisible`.
+
 ## Placeholders
 
 | Placeholder | Valeur |

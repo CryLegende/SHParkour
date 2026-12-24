@@ -60,6 +60,8 @@ public final class ManagerInfini {
     private final Map<UUID, PartieInfinie> parties = new ConcurrentHashMap<>();
     private final Set<UUID> demarrages = ConcurrentHashMap.newKeySet();
     private final Object ecriture = new Object();
+    /** infini.yml n'a pas pu être lu : ses zones ne sont pas toutes en mémoire, l'écrire tel quel les effacerait. */
+    private volatile boolean illisible;
 
     public ManagerInfini(SHParkour plugin) {
         this.plugin = plugin;
@@ -83,9 +85,11 @@ public final class ManagerInfini {
         try {
             lu = FichierConfig.charger(plugin, "infini.yml", "zones", "portails");
         } catch (IOException | InvalidConfigurationException e) {
-            plugin.getLogger().log(Level.SEVERE, "infini.yml illisible, les zones d'avant restent : " + e.getMessage());
+            plugin.getLogger().severe(e.getMessage() + ". Les zones et les portails d'avant restent.");
+            illisible = true;
             return "infini.yml";
         }
+        illisible = false;
         Map<String, Zone> nouvelles = new LinkedHashMap<>();
         ConfigurationSection z = lu.getConfigurationSection("zones");
         if (z != null) {
@@ -193,6 +197,12 @@ public final class ManagerInfini {
         String texte = ENTETE + (zs.isEmpty() ? "zones:\n" : zones.saveToString()) + (ps.isEmpty() ? "portails:\n" : portails.saveToString());
         synchronized (ecriture) {
             try {
+                if (illisible) {
+                    File garde = new File(fichier.getParentFile(), fichier.getName() + ".illisible");
+                    Files.move(fichier.toPath(), garde.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    plugin.getLogger().severe("infini.yml n'était pas lisible : gardé sous le nom " + garde.getName() + ", un nouveau est écrit.");
+                    illisible = false;
+                }
                 File tmp = new File(fichier.getParentFile(), fichier.getName() + ".tmp");
                 Files.writeString(tmp.toPath(), texte, StandardCharsets.UTF_8);
                 Files.move(tmp.toPath(), fichier.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);

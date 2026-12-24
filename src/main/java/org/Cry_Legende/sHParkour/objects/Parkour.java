@@ -6,6 +6,7 @@ import org.Cry_Legende.sHParkour.utils.LocationUtil;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -73,9 +74,19 @@ public class Parkour {
         this.checkpoints.addAll(loaded);
     }
 
-    public void save() {
+    /** Écrit les points et le nom affiché dans le fichier, sans toucher au reste ; un fichier illisible n'est pas écrasé. */
+    private void save() {
         File parkourFile = plugin.getConfigManager().getParkourFile(internalName);
-        FileConfiguration config = YamlConfiguration.loadConfiguration(parkourFile);
+        YamlConfiguration config;
+        try {
+            config = plugin.getConfigManager().getParkourConfig(internalName);
+        } catch (IOException | InvalidConfigurationException e) {
+            plugin.getLogger().severe(e.getMessage() + ". Parcours non enregistré, le fichier n'a pas été touché.");
+            return;
+        }
+        if (config == null) {
+            config = new YamlConfiguration();
+        }
 
         config.set("display-name", displayName);
         config.set("start", LocationUtil.serialize(start));
@@ -105,6 +116,7 @@ public class Parkour {
     /**
      * Fichier du parcours. Gardé en mémoire et relu seulement quand le fichier a changé (modification à la main, ou
      * enregistrement par une commande), au lieu d'être lu et analysé à chaque appel. Null si le fichier n'existe plus.
+     * Illisible, il est dit une fois en console et ses réglages d'avant restent : personne ne perd sa récompense.
      */
     public FileConfiguration getConfig() {
         File file = plugin.getConfigManager().getParkourFile(internalName);
@@ -115,8 +127,12 @@ public class Parkour {
         }
         synchronized (this) {
             if (config == null || stamp != configStamp) {
-                config = plugin.getConfigManager().getParkourConfig(internalName);
                 configStamp = stamp;
+                try {
+                    config = plugin.getConfigManager().getParkourConfig(internalName);
+                } catch (IOException | InvalidConfigurationException e) {
+                    plugin.getLogger().severe(e.getMessage() + ". Les réglages d'avant de ce parcours restent.");
+                }
             }
             return config;
         }

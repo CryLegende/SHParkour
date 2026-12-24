@@ -10,6 +10,7 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.potion.PotionEffectType;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
@@ -72,17 +73,18 @@ public class ConfigManager {
     public String reloadConfigs() {
         YamlConfiguration newConfig;
         YamlConfiguration newMessages;
+        String reading = "config.yml";
         try {
-            newConfig = FichierConfig.charger(plugin, "config.yml", CONTENUS_CONFIG);
+            newConfig = FichierConfig.charger(plugin, reading, CONTENUS_CONFIG);
+            reading = "messages.yml";
+            newMessages = FichierConfig.charger(plugin, reading);
+            for (String name : parkourNames()) {
+                reading = "parkours/" + name + ".yml";
+                getParkourConfig(name);
+            }
         } catch (IOException | InvalidConfigurationException e) {
-            plugin.getLogger().log(Level.SEVERE, "config.yml n'est pas un YAML valide, rechargement annulé : " + e.getMessage());
-            return "config.yml";
-        }
-        try {
-            newMessages = FichierConfig.charger(plugin, "messages.yml");
-        } catch (IOException | InvalidConfigurationException e) {
-            plugin.getLogger().log(Level.SEVERE, "messages.yml n'est pas un YAML valide, rechargement annulé : " + e.getMessage());
-            return "messages.yml";
+            plugin.getLogger().severe("Rechargement annulé. " + e.getMessage());
+            return reading;
         }
         mainConfig = newConfig;
         messages = newMessages;
@@ -227,12 +229,25 @@ public class ConfigManager {
         return new File(parkoursFolder, parkourName.toLowerCase() + ".yml");
     }
 
-    public FileConfiguration getParkourConfig(String parkourName) {
-        File parkourFile = getParkourFile(parkourName);
-        if (!parkourFile.exists()) {
-            return null;
+    /** Noms des fichiers de parcours, sans « .yml ». */
+    public List<String> parkourNames() {
+        List<String> names = new ArrayList<>();
+        String[] files = parkoursFolder.list((folder, name) -> name.endsWith(".yml"));
+        for (String file : files == null ? new String[0] : files) {
+            names.add(file.substring(0, file.length() - ".yml".length()));
         }
-        return YamlConfiguration.loadConfiguration(parkourFile);
+        return names;
+    }
+
+    /**
+     * Fichier d'un parcours, null s'il n'existe pas.
+     *
+     * @throws InvalidConfigurationException s'il n'est pas du YAML valide : le lire comme un parcours vide en ferait perdre les points
+     */
+    @Nullable
+    public YamlConfiguration getParkourConfig(String parkourName) throws IOException, InvalidConfigurationException {
+        File parkourFile = getParkourFile(parkourName);
+        return parkourFile.exists() ? FichierConfig.charger(plugin, "parkours/" + parkourFile.getName()) : null;
     }
 
     public boolean createParkourFile(String parkourName) {

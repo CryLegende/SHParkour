@@ -61,6 +61,8 @@ setup:
   set-displayname: "&7&l« &a&lSH &8&l» &7Le nom d'affichage du parcours a été changé pour '&a{name}&7'."
   edit-checkpoint: "&aCheckpoint #{index} mis à jour pour le parcours '{parkour}'."
   delete-checkpoint: "&aCheckpoint #{index} supprimé du parcours '{parkour}'."
+  # {file} : fichier du parcours, abîmé à la main
+  file-invalid: "&7&l« &c&lSH &8&l» &7{file} n'est pas un YAML valide, &crien n'a été changé&7 (voir la console)."
   # {worlds} : mondes pas encore chargés
   pending-world: "&cLe parcours '{parkour}' attend le chargement du monde {worlds}."
   usage-editcheckpoint: "&cUsage: /parkour setup {parkour} editcheckpoint <index>"
