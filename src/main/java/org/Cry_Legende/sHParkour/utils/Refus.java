@@ -1,6 +1,6 @@
 package org.Cry_Legende.sHParkour.utils;
 
-import me.clip.placeholderapi.PlaceholderAPI;
+import org.Cry_Legende.socle.Variables;
 import org.bukkit.entity.Player;
 
 import java.util.List;
@@ -40,6 +40,6 @@ public final class Refus {
 
     /** Valeur du placeholder pour ce joueur. */
     public static String valeur(Player joueur, String placeholder) {
-        return PlaceholderAPI.setPlaceholders(joueur, placeholder);
+        return Variables.remplacer(joueur, placeholder);
     }
 }
