@@ -21,4 +21,11 @@ class TimeUtilTest {
         assertEquals("1 min 2,45 s", duree(62_458));
         assertEquals("40 min 0,00 s", duree(2_400_000));
     }
+
+    @Test
+    void unTempsQuiResteSeLitEnSecondesEntieres() {
+        assertEquals("0 s", TimeUtil.decompte(-5, "{s} s", "{m} min {s} s"));
+        assertEquals("59 s", TimeUtil.decompte(59_999, "{s} s", "{m} min {s} s"));
+        assertEquals("9 min 56 s", TimeUtil.decompte(596_400, "{s} s", "{m} min {s} s"));
+    }
 }

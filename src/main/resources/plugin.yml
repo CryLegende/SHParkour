@@ -9,7 +9,7 @@ commands:
   parkour:
     description: Commande principale du plugin SHParkour.
     aliases: [shpk, shparkour]
-    usage: "/<command> <create|delete|setup|reload|resettime|top|endless>"
+    usage: "/<command> <create|delete|setup|reload|resettime|top|endless|reprendre>"
   jumpsecret:
     description: Jump infini d'une zone de monde choisie par le staff, avec blocs envoyés au seul joueur qui saute.
     usage: "/<command> [start|quitter|top|liste]"

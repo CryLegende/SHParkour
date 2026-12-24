@@ -95,6 +95,27 @@ retour:
   permission: "essentials.warps.jump"
 ```
 
+## Reprise après une déconnexion
+
+Un joueur déconnecté en pleine course, ou coupé par l'arrêt du serveur, peut la reprendre à son dernier checkpoint (`reprise` de
+`config.yml`). À son départ rien ne change : inventaire, état et position lui sont rendus, et la course est notée dans `playerdata.yml`
+si au moins un checkpoint a été franchi. À son retour, un message lui donne le parcours, le checkpoint et le temps qu'il lui reste, avec
+un bouton `[Reprendre]` (`/parkour reprendre`) ; il n'est jamais téléporté d'office.
+
+**Le chrono ne s'arrête pas.** Le départ d'origine est gardé à l'heure du système (il survit à un redémarrage) : l'absence compte dans le
+temps, qui vaut donc pour le record et les médailles. La reprise ramène au checkpoint, jamais à l'endroit du départ : partir en pleine
+chute ne fait rien gagner.
+
+La course se reprend pendant `reprise.delai-minutes`, sans dépasser le `max-time` du parcours, et une seule fois par coupure. Elle est
+perdue si le joueur commence un parcours, si un point du parcours a changé, si le parcours n'est plus là, ou si le joueur n'a plus la
+permission `retour.permission` de son fichier (fête finie). Elle est refusée, et reste possible ensuite, depuis un monde de
+`reprise.mondes-interdits`, quand une règle de `reprise.refus` s'applique (combat, duel, mini-jeu : un placeholder ou une métadonnée d'un
+autre plugin), pendant une partie du mode infini, ou quand un autre plugin garde l'inventaire du joueur. Un parcours quitté par le joueur
+et une partie du mode infini ne se reprennent pas. Textes : `reprise.*` de `messages.yml`.
+
+Le serveur doit laisser passer la commande du bouton, et la proposer au client (un client récent demande une confirmation avant de lancer
+une commande qu'il ne connaît pas).
+
 ## Objets reçus pendant un parcours
 
 L'inventaire du joueur est mis de côté dans `playerstates/` pendant la course. Un objet qui arrive dans l'inventaire de parcours (clé de vote, lot d'un autre plugin, objet ramassé) en est retiré dès qu'il est vu (toutes les 10 ticks), ajouté au fichier d'état et rendu à la fin du parcours, après l'inventaire (fini, quitté, déconnexion, arrêt du serveur). Le joueur est prévenu à l'arrivée et au retour (messages.yml, `objets-recus.*`). Les autres plugins peuvent donc donner leurs récompenses directement. Les objets du parcours portent une marque de données (`shparkour:item`) ; les objets d'interface d'autres plugins listés dans `objets-recus.ignorer` (par défaut la case de pages de SHInventoryPages) restent en place. Une marque de session posée sur le joueur évite de compter deux fois ses objets après un arrêt brutal.
@@ -118,6 +139,10 @@ Des blocs qui apparaissent l'un après l'autre devant le joueur, à l'infini : c
 **Pendant la partie** : pas de dégât de chute, la faim ne descend pas sous 7, le joueur ne lâche rien et ne bouge pas d'objet dans son inventaire. Les autres plugins de vol et de double saut se mettent en retrait (marque `shparkour.active`, comme dans un parcours).
 
 **Scores.** Le meilleur score de chaque joueur, par zone, avec la durée de la partie, est gardé dans `playerdata.yml`, ainsi que le nombre de parties commencées. Chaque partie d'au moins un saut est écrite en console (joueur, score, zone, durée, raison). Le classement trie par score, puis par date du record.
+
+**Barre d'action.** À chaque saut, le joueur lit son score et le joueur juste devant lui au classement, avec le score à battre :
+« Score 12 • À battre : Pseudo, 45 ». Dépassé, il laisse la place au suivant ; sans personne devant, le joueur lit qu'il est premier. Les
+joueurs déjà derrière son record ne sont pas nommés. Textes : `infini.score`, `.score-devant` et `.score-premier` de `messages.yml`.
 
 **Récompenses** (`infini.recompenses` de `config.yml`) : un message et des commandes tous les N sauts (`paliers`), à un score précis (`scores`, `premiere-fois`), quand le score dépasse celui du premier du classement (`record-serveur`), au début et à la fin d'une partie ; `moment: fin` joue les commandes à la fin de la partie. Variables `{player}`, `{score}`, `{record}`, `{zone}` ; une commande qui commence par `[p]` est jouée par le joueur.
 
@@ -157,6 +182,7 @@ Vol, téléportation, ender pearls, effets (vitesse, saut, lévitation, chute le
 | `/parkour endless stop <joueur>` | `/shpk endless stop ...` | Arrête la partie d'un joueur. | `shparkour.admin.endless.stop` |
 | `/parkour endless reset <joueur> [zone]` | `/shpk endless reset ...` | Retire le score d'un joueur (une zone, ou toutes). | `shparkour.admin.endless.reset` |
 | `/parkour endless top [zone] [page]`, `/parkour endless list` | `/shpk endless ...` | Classement complet par pages ; parties en cours, leurs blocs, zones et portails. | `shparkour.admin.endless.top` |
+| `/parkour reprendre` | `/shpk reprendre`, `/shparkour reprendre` | Reprend, à son dernier checkpoint, sa course coupée par une déconnexion. | |
 | `/jumpsecret [start\|quitter\|top [zone]\|liste]` | | Lance (sans argument) ou arrête sa partie du mode infini, classement, joueurs en partie. | `shparkour.endless` |
 
 Le pseudo de `resettime` est cherché dans les données du plugin (pas de requête Mojang : le proxy est en online-mode et rendrait l'UUID premium au lieu de l'UUID du serveur).
@@ -205,6 +231,13 @@ players:
     detrone:                # première place perdue pendant son absence, pas encore dite
       parcours: usine
       nom: Usine
+    reprise:                # course coupée, à reprendre avant « limite »
+      parcours: usine
+      nom: Usine
+      points: 4fe7674       # résumé des points du parcours : s'il change, la course ne se reprend plus
+      passages: [6420]      # temps à chaque checkpoint franchi, en ms
+      depart: 1766600000000 # départ de la course (epoch ms)
+      limite: 1766600600000
     completed: [usine]      # parcours déjà terminés : récompense de première fois acquise
     checkpoint-rewards:
       easter: [0, 1]        # récompenses de checkpoint déjà données

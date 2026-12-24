@@ -69,6 +69,13 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
             case "endless":
                 plugin.getCommandesInfini().admin(sender, java.util.Arrays.copyOfRange(args, 1, args.length));
                 break;
+            case "reprendre":
+                if (sender instanceof Player player) {
+                    plugin.getResumeManager().resume(player);
+                } else {
+                    sender.sendMessage(plugin.getConfigManager().getMessage("player-only"));
+                }
+                break;
             default:
                 sender.sendMessage(usage(sender));
                 break;
@@ -80,6 +87,7 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
     private String usage(CommandSender sender) {
         List<String> subs = new ArrayList<>(List.of("create", "delete", "setup", "reload", "resettime", "top", "endless"));
         subs.removeIf(sub -> sub.equals("endless") ? !CommandesInfini.peutAdministrer(sender) : !sender.hasPermission("shparkour.admin." + sub));
+        if (sender instanceof Player) subs.add("reprendre");
         return plugin.getConfigManager().getMessage("usage").replace("{subs}", String.join("|", subs));
     }
 
@@ -389,6 +397,7 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
             }
             if (sender.hasPermission("shparkour.admin.top")) completions.add("top");
             if (CommandesInfini.peutAdministrer(sender)) completions.add("endless");
+            if (sender instanceof Player) completions.add("reprendre");
             return completions.stream().filter(s -> s.startsWith(currentArg)).collect(Collectors.toList());
         }
 

@@ -415,8 +415,7 @@ public final class PartieInfinie {
         dernierSaut = maintenant;
         int s = score;
         ConfigManager messages = plugin.getConfigManager();
-        joueur.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(
-            messages.getMessage("infini.score").replace("{score}", String.valueOf(s)).replace("{record}", String.valueOf(recordAvant))));
+        joueur.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(barre(messages, s)));
         if (recordAvant > 0 && s == recordAvant + 1) {
             joueur.sendMessage(messages.getMessage("infini.record-depasse"));
         }
@@ -429,6 +428,21 @@ public final class PartieInfinie {
         if (recompenses.saut(joueur, zone, s, recordAvant, premierRecordServeur, commandesDeFin)) {
             recordServeurDonne = true;
         }
+    }
+
+    /** Barre d'action d'un saut : le score, et le joueur juste devant au classement (gardé trié, relu seulement après un record). */
+    private String barre(ConfigManager messages, int s) {
+        PlayerDataManager donnees = plugin.getPlayerDataManager();
+        PlayerDataManager.ClassementInfini classement = donnees.getClassementInfini(null);
+        PlayerDataManager.EntreeInfinie devant = classement.devant(uuid, s);
+        String texte = messages.getMessage(classement.entries().isEmpty() ? "infini.score" : devant == null ? "infini.score-premier" : "infini.score-devant")
+            .replace("{score}", String.valueOf(s)).replace("{record}", String.valueOf(recordAvant));
+        if (devant == null) {
+            return texte;
+        }
+        String nom = donnees.getName(devant.uuid());
+        return texte.replace("{joueur}", nom != null ? nom : messages.getText("placeholders.inconnu"))
+            .replace("{meilleur}", String.valueOf(devant.score()));
     }
 
     private int meilleurDuServeur() {

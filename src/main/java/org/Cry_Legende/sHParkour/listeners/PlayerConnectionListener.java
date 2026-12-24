@@ -32,6 +32,7 @@ public class PlayerConnectionListener implements Listener {
             parkourManager.endParkour(player, false);
         }
         parkourManager.hideFromParkourViewers(player);
+        plugin.getResumeManager().offerLater(player);
         parkourManager.tellDethroningLater(player);
     }
 
@@ -39,9 +40,7 @@ public class PlayerConnectionListener implements Listener {
     public void onPlayerQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
 
-        if (parkourManager.isInParkour(player)) {
-            parkourManager.endParkour(player, false);
-        }
+        parkourManager.interruptParkour(player);
         parkourManager.forgetGhost(player);
 
         playerDataManager.savePlayerDataAsync();

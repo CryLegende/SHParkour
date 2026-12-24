@@ -4,7 +4,7 @@
 #
 # Textes envoyés aux joueurs et aux administrateurs, codes couleur avec '&'. Variables selon le message :
 # {parkour}, {time}, {record}, {ecart}, {seuil}, {de}, {index}, {player}, {medal}, {name}, {file},
-# {subs}, {worlds}, {count}, {page}, {pages}, {rank}, {date}. Le mode infini a ses variables dans la section « infini ».
+# {subs}, {worlds}, {count}, {page}, {pages}, {rank}, {date}, {temps}. Le mode infini a ses variables dans la section « infini ».
 # /parkour reload relit ce fichier ; une clé absente prend le texte du jar.
 # Au premier démarrage, les textes d'une section « messages: » de config.yml, si elle existe, sont repris ici.
 
@@ -119,6 +119,28 @@ detrone:
   bouton: "&8 • &e&l[Retourner au parcours]"
   bouton-aide: "&7Aller au parcours &e{parkour}"
 
+# Course coupée par une déconnexion ou l'arrêt du serveur (config.yml, reprise). {parkour}, {index} = dernier checkpoint, {temps} = ce
+# qu'il reste pour la reprendre (formats placeholders.duree-courte et duree-longue).
+reprise:
+  # Quelques secondes après la connexion, suivi du bouton
+  message: "&7&l« &e&lSH &8&l» &7Votre parcours &e{parkour} &7: checkpoint &e#{index}&7.\n&8 • &7Encore &e{temps} &7pour revenir."
+  bouton: "&e&l[Reprendre]"
+  bouton-aide: "&7Revenir au checkpoint &e#{index}&7.\n&7Votre chrono ne s'est pas arrêté."
+  repris: "&7&l« &a&lSH &8&l» &7Parcours &a{parkour} &7repris au checkpoint &a#{index}&7.\n&7Le chrono a continué pendant votre absence."
+  aucune: "&7&l« &c&lSH &8&l» &7Vous n'avez &caucun parcours &7à reprendre."
+  trop-tard: "&7&l« &c&lSH &8&l» &7Trop tard pour reprendre &c{parkour}&7."
+  ferme: "&7&l« &c&lSH &8&l» &7Le parcours &c{parkour} &7est fermé."
+  # Un point du parcours a bougé depuis
+  change: "&7&l« &c&lSH &8&l» &7Reprise impossible : &c{parkour} &7a été modifié."
+  # Depuis un des mondes interdits (config.yml, reprise.mondes-interdits)
+  refus-monde: "&7&l« &c&lSH &8&l» &7Quittez d'abord ce &cmonde&7, puis réessayez."
+  refus-combat: "&7&l« &c&lSH &8&l» &7Terminez d'abord votre &ccombat&7."
+  refus-duel: "&7&l« &c&lSH &8&l» &7Terminez d'abord votre &cduel&7."
+  refus-mini-jeu: "&7&l« &c&lSH &8&l» &7Terminez d'abord votre &cmini-jeu&7."
+  # Inventaire pas encore chargé, ou mis de côté par un autre plugin
+  refus-inventaire: "&7&l« &c&lSH &8&l» &7Votre &cinventaire &7n'est pas prêt, réessayez."
+  impossible: "&7&l« &c&lSH &8&l» &7Reprise &cimpossible &7pour l'instant, réessayez."
+
 # Médailles de temps (clé « medailles » du fichier d'un parcours)
 medal-earned: "&7&l« &a&lSH &8&l» &7Médaille {medal}&7 obtenue sur &b{parkour}&7 !"
 
@@ -128,7 +150,7 @@ reload-infini-failed: "&7&l« &c&lSH &8&l» &7{file} n'est pas un YAML valide : 
 
 # ------------------------------------------------------------------------ Mode infini
 # Variables : {score} {record} {ancien} {zone} {joueur} {rang} {page} {pages} {nombre} {monde} {difficulte} {joueurs} {max} {portail}
-# {position} {coin} {coin1} {coin2} {chute}. Un message vide n'est pas envoyé.
+# {position} {coin} {coin1} {coin2} {chute} {meilleur}. Un message vide n'est pas envoyé.
 infini:
   deja: "&7&l« &c&lSH &8&l» &7Vous êtes déjà en mode parcours !"
   deja-parcours: "&7&l« &c&lSH &8&l» &7Vous êtes déjà dans un parcours, quittez-le d'abord."
@@ -136,6 +158,10 @@ infini:
   debut-premier: "&7&l« &e&lSH &8&l» &7Vous entrez en mode parcours"
   # Barre d'action à chaque saut réussi
   score: "&7&l« &7Score &r&l{score} &8&l»"
+  # Les deux qui la remplacent quand le classement n'est pas vide. score-devant : {joueur} est juste devant au classement, avec un
+  # record de {meilleur} sauts ; dépassé, il laisse la place au suivant. score-premier : personne n'est devant.
+  score-devant: "&7&l« &7Score &r&l{score} &8• &7À battre : &e{joueur}&7, &f{meilleur} &8&l»"
+  score-premier: "&7&l« &7Score &r&l{score} &8• &7Vous êtes &apremier du classement &8&l»"
   record-depasse: "&7&l« &e&lSH &8&l» &7Vous avez battu votre ancien record !"
   # Fin de partie
   chute: "&7&l« &c&lSH &8&l» &cVous êtes tombés&7, vous avez fait &r{score} jumps"

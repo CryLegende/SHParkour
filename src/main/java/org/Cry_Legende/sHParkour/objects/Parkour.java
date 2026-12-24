@@ -197,6 +197,14 @@ public class Parkour {
         return false;
     }
 
+    /** Résumé court des points du parcours (départ, checkpoints, arrivée) : il change dès que l'un d'eux bouge, s'ajoute ou disparaît. */
+    public String getLayout() {
+        List<Location> points = new ArrayList<>(checkpoints);
+        points.add(start);
+        points.add(end);
+        return Integer.toHexString(points.stream().map(LocationUtil::serialize).collect(Collectors.joining("|")).hashCode());
+    }
+
     // Setters
     public void setDisplayName(String displayName) {
         this.displayName = displayName;

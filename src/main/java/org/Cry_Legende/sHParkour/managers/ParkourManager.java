@@ -45,6 +45,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 
 public class ParkourManager {
@@ -259,10 +260,21 @@ public class ParkourManager {
         if (shInventoryPagesAPI != null && shInventoryPagesAPI.isPageSwitchingApiBlocked(player)) {
             return;
         }
-        // Sans état sauvegardé, vider l'inventaire ferait perdre les objets du joueur.
+        if (enter(player, () -> new ParkourSession(player.getUniqueId(), parkour, player.getLocation()))) {
+            player.sendMessage(plugin.getConfigManager().getMessage("parkour-join").replace("{parkour}", parkour.getDisplayName()));
+        }
+    }
+
+    /**
+     * Met l'inventaire du joueur de côté et le met en course, là où il est. Une course coupée qu'il pouvait encore reprendre est oubliée.
+     *
+     * @param newSession la course, créée une fois le joueur prêt : la préparation ne compte pas dans son temps
+     * @return faux, sans que rien n'ait changé, si son état n'a pas pu être sauvegardé : vider l'inventaire ferait perdre ses objets
+     */
+    boolean enter(Player player, Supplier<ParkourSession> newSession) {
         PlayerState state = plugin.getPlayerStateManager().saveState(player);
         if (state == null) {
-            return;
+            return false;
         }
         player.setGameMode(GameMode.ADVENTURE);
         player.getInventory().clear();
@@ -274,13 +286,15 @@ public class ParkourManager {
         player.setAllowFlight(false);
         player.setFlying(false);
         giveParkourItems(player);
-        playerSessions.put(player.getUniqueId(), new ParkourSession(player.getUniqueId(), parkour, player.getLocation()));
+        playerSessions.put(player.getUniqueId(), newSession.get());
         // FixedMetadataValue est déprécié, mais cette métadonnée est lue par SHTempFly et SHDoubleJump (voir ACTIVE_METADATA_TAG)
         player.setMetadata(ACTIVE_METADATA_TAG, new FixedMetadataValue(plugin, true));
-        player.sendMessage(plugin.getConfigManager().getMessage("parkour-join").replace("{parkour}", parkour.getDisplayName()));
         if (shInventoryPagesAPI != null) {
             shInventoryPagesAPI.blockPageSwitching(player, INVENTORY_BLOCK_ID);
         }
+        PlayerDataManager data = plugin.getPlayerDataManager();
+        data.removeInterruptedRun(player.getUniqueId(), data.getInterruptedRun(player.getUniqueId()));
+        return true;
     }
 
     /**
@@ -289,12 +303,13 @@ public class ParkourManager {
      * @param player             Le joueur qui termine.
      * @param finished           Si le parcours a été terminé avec succès.
      * @param teleportToEndSpawn Si le joueur doit être téléporté au point de spawn de fin.
+     * @return vrai si c'est cet appel qui a terminé la course
      */
-    public void endParkour(Player player, boolean finished, boolean teleportToEndSpawn) {
+    public boolean endParkour(Player player, boolean finished, boolean teleportToEndSpawn) {
         // La session retirée est le ticket d'entrée : si deux fins arrivent en même temps (plaque d'arrivée, temps écoulé,
         // déconnexion), une seule passe, l'arrivée n'est enregistrée et récompensée qu'une fois.
         ParkourSession session = playerSessions.remove(player.getUniqueId());
-        if (session == null) return;
+        if (session == null) return false;
         Parkour parkour = session.getParkour();
 
         if (shInventoryPagesAPI != null) {
@@ -333,6 +348,18 @@ public class ParkourManager {
             safeTeleport(player, parkour.getEndSpawn());
         }
         afterRestore(player, restored);
+        return true;
+    }
+
+    /**
+     * Déconnexion ou arrêt du serveur en pleine course : elle se termine comme un abandon, mais le joueur pourra la reprendre à son
+     * dernier checkpoint ({@link ResumeManager}).
+     */
+    public void interruptParkour(Player player) {
+        ParkourSession session = getSession(player);
+        if (session != null && endParkour(player, false, true)) {
+            plugin.getResumeManager().remember(session);
+        }
     }
 
     /**
@@ -646,7 +673,7 @@ public class ParkourManager {
     public void shutdown() {
         new ArrayList<>(playerSessions.keySet()).forEach(uuid -> {
             Player player = Bukkit.getPlayer(uuid);
-            if (player != null) endParkour(player, false);
+            if (player != null) interruptParkour(player);
         });
         if (actionbarTask != null) actionbarTask.cancel();
         if (heldTask != null) heldTask.cancel();

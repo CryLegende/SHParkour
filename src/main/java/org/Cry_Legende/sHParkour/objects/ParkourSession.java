@@ -33,6 +33,14 @@ public class ParkourSession {
         this.worldName = startLocation.getWorld().getName(); // On enregistre le monde au début
     }
 
+    /** Course reprise après une coupure : son temps déjà écoulé et ses checkpoints franchis. */
+    public ParkourSession(UUID playerUUID, Parkour parkour, Location checkpoint, long elapsedMillis, List<Long> passages) {
+        this(playerUUID, parkour, checkpoint);
+        this.startNanos = System.nanoTime() - TimeUnit.MILLISECONDS.toNanos(elapsedMillis);
+        this.passages.addAll(passages);
+        this.lastCheckpoint = passages.size() - 1;
+    }
+
     public void resetTime() {
         this.startNanos = System.nanoTime();
         this.lastCheckpoint = -1;

@@ -22,6 +22,7 @@
 #   /parkour resettime <parcours> <joueur>   Retire le meilleur temps d'un joueur.  shparkour.admin.resettime
 #   /parkour top <parcours> [page]           Classement complet.                    shparkour.admin.top
 #   /parkour endless ...                     Mode infini, voir plus bas.            shparkour.admin.endless
+#   /parkour reprendre                       Reprend sa course coupée par une déconnexion (section « reprise »).   tout le monde
 #   /jumpsecret [start|quitter|top|liste]    Mode infini, pour les joueurs.         shparkour.endless (tout le monde)
 #
 # Autre permission : shparkour.admin.bypass.commands (commandes autorisées pendant un parcours ou une partie infinie).
@@ -67,6 +68,35 @@ detrone:
   actif: true
   # Délai après la connexion, en ticks (20 = 1 seconde)
   delai-connexion-ticks: 100
+
+# Joueur déconnecté en pleine course, ou coupé par l'arrêt du serveur, après au moins un checkpoint : à son retour, un message lui
+# propose de reprendre à ce checkpoint (bouton /parkour reprendre, textes « reprise » de messages.yml). Son chrono ne s'est pas arrêté.
+# Commencer un parcours efface la course à reprendre ; un parcours modifié, retiré, ou dont la permission « retour » n'est plus donnée
+# au joueur (fête finie) ne se reprend pas. Le mode infini n'est pas concerné.
+reprise:
+  # false : une déconnexion fait perdre la course
+  actif: true
+  # Temps pour revenir, en minutes ; jamais au-delà du « max-time » du parcours
+  delai-minutes: 10
+  # Délai entre la connexion et le message, en ticks (20 = 1 seconde)
+  delai-connexion-ticks: 60
+  # Mondes d'où la reprise est refusée : elle ramène au parcours sans attendre, ce serait un moyen de fuir un combat
+  mondes-interdits:
+    - arene
+  # Reprise refusée tant qu'un placeholder (PlaceholderAPI) du joueur vaut l'une de ces valeurs, ou qu'il porte une métadonnée posée par
+  # un autre plugin (metadonnee). message : clé de messages.yml.
+  refus:
+    - placeholder: "%shcombat_en_combat%"
+      valeurs:
+        - "oui"
+      message: reprise.refus-combat
+    - metadonnee: shduels.active
+      message: reprise.refus-duel
+    - placeholder: "%minijeu_role%"
+      valeurs:
+        - player
+        - spectator
+      message: reprise.refus-mini-jeu
 
 hologrammes:
   # Distance, en blocs, à laquelle un joueur fait apparaître les hologrammes d'un parcours

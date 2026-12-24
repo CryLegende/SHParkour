@@ -36,4 +36,10 @@ public class TimeUtil {
         String secondes = String.format(Locale.FRANCE, "%.2f", (centiemes % 6000) / 100.0);
         return (centiemes < 6000 ? court : longue).replace("{m}", String.valueOf(centiemes / 6000)).replace("{s}", secondes);
     }
+
+    /** Un temps qui reste, en secondes entières (« 45 s », « 9 min 56 s »), avec les mêmes formats que {@link #duree}. */
+    public static String decompte(long millis, String court, String longue) {
+        long secondes = Math.max(0, millis) / 1000;
+        return (secondes < 60 ? court : longue).replace("{m}", String.valueOf(secondes / 60)).replace("{s}", String.valueOf(secondes % 60));
+    }
 }

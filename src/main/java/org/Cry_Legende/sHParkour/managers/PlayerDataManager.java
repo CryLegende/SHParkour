@@ -1,6 +1,7 @@
 package org.Cry_Legende.sHParkour.managers;
 
 import org.Cry_Legende.sHParkour.SHParkour;
+import org.Cry_Legende.sHParkour.objects.InterruptedRun;
 import org.Cry_Legende.sHParkour.objects.MedalEvaluator;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
@@ -36,6 +37,7 @@ import java.util.logging.Level;
  *     record-dates: {usine: ...}   # date (epoch ms) du meilleur temps
  *     passages: {usine: [6420]}    # temps à chaque checkpoint de la course du meilleur temps, en ms
  *     detrone: {parcours: usine, nom: Usine}   # première place perdue pendant son absence, à lui dire (la dernière seulement)
+ *     reprise: {parcours: usine, nom: Usine, points: 5f3a, passages: [6420], depart: ..., limite: ...}   # course coupée à reprendre
  *     completed: [usine]           # parcours déjà terminés : la récompense de première fois est acquise
  *     checkpoint-rewards: {...}    # récompenses de checkpoint déjà données ; les médailles de temps y sont aussi (index 1000 + position)
  *     infini: {secret: {score: 63, secondes: 119, date: ...}}   # meilleur score du mode infini, par zone
@@ -80,6 +82,20 @@ public class PlayerDataManager {
     /** Classement du mode infini, trié, avec la place de chaque joueur (1 = premier). */
     public record ClassementInfini(List<EntreeInfinie> entries, Map<UUID, Integer> ranks) {
         static final ClassementInfini VIDE = new ClassementInfini(List.of(), Map.of());
+
+        /**
+         * Le joueur juste devant celui-ci pendant une partie où il a fait {@code score} sauts : devant lui par leurs records, et pas
+         * encore dépassé par cette partie. Null quand personne n'est devant.
+         */
+        @Nullable
+        public EntreeInfinie devant(UUID uuid, int score) {
+            Integer rang = ranks.get(uuid);
+            int i = rang == null ? entries.size() - 1 : rang - 2;
+            while (i >= 0 && entries.get(i).score() < score) {
+                i--;
+            }
+            return i < 0 ? null : entries.get(i);
+        }
     }
 
     /** Résultat d'une partie du mode infini : ancien record (0 sans score) et record battu ou non. */
@@ -103,6 +119,7 @@ public class PlayerDataManager {
     private final Map<UUID, Map<String, Long>> recordDates = new ConcurrentHashMap<>();
     private final Map<UUID, Map<String, List<Long>>> passages = new ConcurrentHashMap<>();
     private final Map<UUID, Dethroning> dethronings = new ConcurrentHashMap<>();
+    private final Map<UUID, InterruptedRun> interruptedRuns = new ConcurrentHashMap<>();
     private final Map<UUID, Set<String>> completed = new ConcurrentHashMap<>();
     private final Map<UUID, Map<String, Set<Integer>>> claimedCheckpointRewards = new ConcurrentHashMap<>();
     private final Map<UUID, String> names = new ConcurrentHashMap<>();
@@ -184,6 +201,13 @@ public class PlayerDataManager {
             String lost = section.getString("detrone.parcours");
             if (lost != null) {
                 dethronings.put(uuid, new Dethroning(lost, section.getString("detrone.nom", lost)));
+            }
+            String interrupted = section.getString("reprise.parcours");
+            List<Long> reached = section.getLongList("reprise.passages");
+            if (interrupted != null && !reached.isEmpty()) {
+                interruptedRuns.put(uuid, new InterruptedRun(interrupted, section.getString("reprise.nom", interrupted),
+                    section.getString("reprise.points", ""), List.copyOf(reached), section.getLong("reprise.depart"),
+                    section.getLong("reprise.limite")));
             }
 
             // Fichiers d'avant "completed" : un joueur qui a un temps a déjà touché la récompense de première fois.
@@ -315,6 +339,8 @@ public class PlayerDataManager {
     /** Recopie les données en mémoire dans un YAML et renvoie le texte à écrire (sous writeLock). */
     private String snapshot() {
         dirty = false;
+        long now = System.currentTimeMillis();
+        interruptedRuns.values().removeIf(run -> run.remaining(now) <= 0);
         YamlConfiguration config = new YamlConfiguration();
 
         Set<UUID> allPlayers = new HashSet<>();
@@ -323,6 +349,7 @@ public class PlayerDataManager {
         allPlayers.addAll(claimedCheckpointRewards.keySet());
         allPlayers.addAll(scoresInfini.keySet());
         allPlayers.addAll(partiesInfini.keySet());
+        allPlayers.addAll(interruptedRuns.keySet());
 
         for (UUID uuid : allPlayers) {
             String base = "players." + uuid;
@@ -346,6 +373,15 @@ public class PlayerDataManager {
             if (lost != null) {
                 config.set(base + ".detrone.parcours", lost.parkour());
                 config.set(base + ".detrone.nom", lost.displayName());
+            }
+            InterruptedRun run = interruptedRuns.get(uuid);
+            if (run != null) {
+                config.set(base + ".reprise.parcours", run.parkour());
+                config.set(base + ".reprise.nom", run.displayName());
+                config.set(base + ".reprise.points", run.layout());
+                config.set(base + ".reprise.passages", run.passages());
+                config.set(base + ".reprise.depart", run.startedAt());
+                config.set(base + ".reprise.limite", run.expiresAt());
             }
             Set<String> done = completed.get(uuid);
             if (done != null && !done.isEmpty()) {
@@ -453,6 +489,27 @@ public class PlayerDataManager {
             dirty = true;
         }
         return lost;
+    }
+
+    /** Retient la course coupée d'un joueur ; remplace la précédente. */
+    public void setInterruptedRun(UUID uuid, InterruptedRun run) {
+        interruptedRuns.put(uuid, run);
+        dirty = true;
+    }
+
+    /** Course coupée de ce joueur, ou null. Son délai peut être passé. */
+    @Nullable
+    public InterruptedRun getInterruptedRun(UUID uuid) {
+        return interruptedRuns.get(uuid);
+    }
+
+    /** Oublie cette course-là. Faux si elle ne l'attendait plus : de deux demandes en même temps, une seule l'obtient. */
+    public boolean removeInterruptedRun(UUID uuid, @Nullable InterruptedRun run) {
+        boolean removed = run != null && interruptedRuns.remove(uuid, run);
+        if (removed) {
+            dirty = true;
+        }
+        return removed;
     }
 
     @Nullable

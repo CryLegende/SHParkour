@@ -27,6 +27,7 @@ public final class SHParkour extends JavaPlugin {
     private static SHParkour instance;
     private ConfigManager configManager;
     private ParkourManager parkourManager;
+    private ResumeManager resumeManager;
     private HologramManager hologramManager;
     private PlayerDataManager playerDataManager;
     private PlayerStateManager playerStateManager;
@@ -74,6 +75,7 @@ public final class SHParkour extends JavaPlugin {
         this.hologramManager = new HologramManager(this);
         // MODIFICATION: Passer l'API au ParkourManager
         this.parkourManager = new ParkourManager(this, shInventoryPagesAPI); // Passage de l'API
+        this.resumeManager = new ResumeManager(this, shInventoryPagesAPI);
 
         // Chargement des données
         configManager.loadConfigs();
@@ -112,7 +114,8 @@ public final class SHParkour extends JavaPlugin {
         if (saveTicks > 0) {
             getServer().getScheduler().runTaskTimer(this, playerDataManager::savePlayerDataAsync, saveTicks, saveTicks);
         }
-
+        // Plugin rechargé serveur allumé : les joueurs coupés dans leur course sont déjà là
+        getServer().getOnlinePlayers().forEach(resumeManager::offerLater);
     }
 
     @Override
@@ -157,6 +160,10 @@ public final class SHParkour extends JavaPlugin {
 
     public ParkourManager getParkourManager() {
         return parkourManager;
+    }
+
+    public ResumeManager getResumeManager() {
+        return resumeManager;
     }
 
     public HologramManager getHologramManager() {
