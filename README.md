@@ -203,7 +203,7 @@ Le pseudo de `resettime` est cherché dans les données du plugin (pas de requê
 | `shparkour.admin.top` | Permet de consulter le classement complet d'un parcours avec /parkour top. | `op` |
 | `shparkour.admin.endless` | Toutes les sous-commandes de /parkour endless (zones, portails, parties, scores du mode infini). | `op` |
 | `shparkour.admin.endless.zone`, `.portal`, `.start`, `.stop`, `.reset`, `.top` | Une sous-commande de /parkour endless chacune (`list` demande `.top`). | `op` |
-| `shparkour.endless` | Permet de jouer au mode infini (/jumpsecret, portails). | `true` |
+| `shparkour.endless` | Permet d'utiliser /jumpsecret (mode infini). Les portails ne demandent aucune permission. | `true` |
 
 ## Configuration
 

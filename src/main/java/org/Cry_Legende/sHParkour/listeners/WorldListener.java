@@ -9,8 +9,8 @@ import org.bukkit.event.world.WorldLoadEvent;
 import org.bukkit.event.world.WorldUnloadEvent;
 
 /**
- * Les mondes de PhantomWorlds (Christmas, Easter...) sont chargés après onEnable :
- * les parcours qui s'y trouvent sont mis en place à leur chargement.
+ * Un monde (Christmas, Easter...) peut être chargé après onEnable : les parcours qui s'y trouvent sont mis en place à son
+ * chargement.
  */
 public class WorldListener implements Listener {
 

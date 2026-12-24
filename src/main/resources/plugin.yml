@@ -58,7 +58,7 @@ permissions:
     default: op
 
   shparkour.endless:
-    description: Permet de jouer au mode infini (/jumpsecret, portails).
+    description: Permet d'utiliser /jumpsecret (mode infini). Les portails ne demandent aucune permission.
     default: true
 
   shparkour.admin.endless:
