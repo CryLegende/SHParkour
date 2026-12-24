@@ -116,9 +116,9 @@ public class PlayerState {
     }
 
     /**
-     * Restaure l'état sauvegardé sur le joueur spécifié.
+     * Rend au joueur ce qu'il avait en entrant. Son expérience est la sienne pendant toute la course : elle n'est remise à sa valeur du
+     * départ que si le joueur a été relu d'une sauvegarde d'avant (arrêt brutal), comme son inventaire.
      *
-     * @param player Le joueur à qui restaurer l'état.
      * @return les objets reçus pendant le parcours (mis de côté, puis ceux encore dans l'inventaire de parcours), à
      * ajouter à l'inventaire rendu
      */
@@ -126,6 +126,9 @@ public class PlayerState {
         List<ItemStack> received = new ArrayList<>(heldItems);
         if (ownsParkourInventory(player)) {
             received.addAll(ParkourItems.foreign(player));
+        } else {
+            player.setLevel(level);
+            player.setExp(exp);
         }
 
         // Vider l'état actuel avant de restaurer
@@ -148,8 +151,6 @@ public class PlayerState {
         player.setFoodLevel(foodLevel);
         player.setSaturation(saturation);
         player.setExhaustion(exhaustion);
-        player.setLevel(level);
-        player.setExp(exp);
 
         // Restaurer les effets de potion
         if (potionEffects != null) {
