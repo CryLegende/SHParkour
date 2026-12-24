@@ -59,11 +59,8 @@ public class BlockManager {
         }
     }
 
-    public void removeCheckpointPlate(Parkour parkour, Location checkpointLocation) {
-        removePlate(checkpointLocation, parkour.getCheckpointPlate());
-    }
-
-    private void removePlate(Location location, Material plate) {
+    /** Retire une plaque du monde, si c'est bien elle qui est à cet endroit. */
+    public void removePlate(Location location, Material plate) {
         if (location == null || plate == null || location.getWorld() == null) {
             return;
         }

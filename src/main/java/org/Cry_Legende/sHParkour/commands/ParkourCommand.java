@@ -195,12 +195,16 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
 
         switch (option) {
             case "setstart":
+                Location oldStart = parkour.getStart();
                 parkour.setStart(playerBlockLocation);
+                plugin.getBlockManager().removePlate(oldStart, parkour.getStartPlate());
                 player.sendMessage(plugin.getConfigManager().getMessage("setup.set-start").replace("{parkour}", parkour.getDisplayName()));
                 needsVisualUpdate = true;
                 break;
             case "setend":
+                Location oldEnd = parkour.getEnd();
                 parkour.setEnd(playerBlockLocation);
+                plugin.getBlockManager().removePlate(oldEnd, parkour.getEndPlate());
                 player.sendMessage(plugin.getConfigManager().getMessage("setup.set-end").replace("{parkour}", parkour.getDisplayName()));
                 needsVisualUpdate = true;
                 break;
@@ -225,7 +229,7 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
                     player.sendMessage(plugin.getConfigManager().getMessage("setup.checkpoint-not-found").replace("{count}", String.valueOf(parkour.getCheckpointCount())));
                     return;
                 }
-                plugin.getBlockManager().removeCheckpointPlate(parkour, oldCheckpointLocation);
+                plugin.getBlockManager().removePlate(oldCheckpointLocation, parkour.getCheckpointPlate());
                 plugin.getHologramManager().deleteCheckpointHologram(parkour, editIndex);
                 player.sendMessage(plugin.getConfigManager().getMessage("setup.edit-checkpoint").replace("{index}", String.valueOf(editIndex + 1))
                     .replace("{parkour}", parkour.getDisplayName()));
@@ -247,7 +251,7 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
                     player.sendMessage(plugin.getConfigManager().getMessage("setup.checkpoint-not-found").replace("{count}", String.valueOf(parkour.getCheckpointCount())));
                     return;
                 }
-                plugin.getBlockManager().removeCheckpointPlate(parkour, removedCheckpointLocation);
+                plugin.getBlockManager().removePlate(removedCheckpointLocation, parkour.getCheckpointPlate());
                 plugin.getHologramManager().deleteCheckpointHologram(parkour, deleteIndex);
                 if (checkpointCountBeforeDelete > 0) {
                     plugin.getHologramManager().deleteCheckpointHologram(parkour, checkpointCountBeforeDelete - 1);
