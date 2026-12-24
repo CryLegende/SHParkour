@@ -228,8 +228,8 @@ public class ParkourManager {
     }
 
     public void startParkour(Player player, Parkour parkour) {
-        // Une partie du mode infini en cours : un seul mode à la fois
-        if (plugin.getInfini().joue(player)) {
+        // Une partie du mode infini en cours : un seul mode à la fois. Un spectateur traverse la plaque sans la toucher.
+        if (plugin.getInfini().joue(player) || player.getGameMode() == GameMode.SPECTATOR) {
             return;
         }
         // Un passager (monture, véhicule, tête d'un autre joueur) se déplace sans effort : pas de parcours.
@@ -743,6 +743,10 @@ public class ParkourManager {
                         ejectFromParkour(player, "protection.vehicle-denied");
                         return;
                     }
+                    if (isFlying(player)) {
+                        ejectFromParkour(player, "protection.fly-denied");
+                        return;
+                    }
 
                     Parkour parkour = session.getParkour();
                     if (parkour.getMaxTime() > 0 && session.getElapsedTime() > parkour.getMaxTime()) {
@@ -757,6 +761,11 @@ public class ParkourManager {
                 });
             }
         }.runTaskTimer(plugin, 0L, 20L);
+    }
+
+    /** Vol ou élytres, même sans l'évènement du décollage (mode spectateur, vol donné par un autre plugin). */
+    public static boolean isFlying(Player player) {
+        return player.isFlying() || player.isGliding();
     }
 
     private void giveParkourItems(Player player) {

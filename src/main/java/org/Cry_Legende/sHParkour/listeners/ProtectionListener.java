@@ -41,20 +41,15 @@ public class ProtectionListener implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST)
+    /**
+     * Une téléportation qui ne vient pas du plugin (les siennes passent par ParkourManager.safeTeleport) a bien lieu, mais met fin au
+     * parcours. ignoreCancelled : refusée par un autre plugin, elle n'a pas bougé le joueur.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerTeleport(PlayerTeleportEvent event) {
         Player player = event.getPlayer();
-        if (!parkourManager.isInParkour(player)) {
-            return;
-        }
-
-        // <<<< CORRECTION: Logique de téléportation avec marqueur >>>>
-        if (!parkourManager.isPluginTeleport(player)) {
-            // C'est une téléportation externe, on annule le parcours
-            // (les téléportations du plugin passent par ParkourManager.safeTeleport)
-            player.sendMessage(plugin.getConfigManager().getMessage("protection.teleport-denied"));
-            parkourManager.endParkour(player, false, false);
-            // On n'annule PAS l'événement pour que la téléportation ait bien lieu
+        if (parkourManager.isInParkour(player) && !parkourManager.isPluginTeleport(player)) {
+            parkourManager.ejectFromParkour(player, "protection.teleport-denied");
         }
     }
 
@@ -75,9 +70,8 @@ public class ProtectionListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerToggleFlight(PlayerToggleFlightEvent event) {
         Player player = event.getPlayer();
-        if (event.isFlying() && parkourManager.isInParkour(player)) {
-            player.sendMessage(plugin.getConfigManager().getMessage("protection.fly-denied"));
-            parkourManager.endParkour(player, false, false);
+        if (event.isFlying()) {
+            parkourManager.ejectFromParkour(player, "protection.fly-denied");
         }
     }
 

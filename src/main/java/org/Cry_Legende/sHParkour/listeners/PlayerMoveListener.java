@@ -38,6 +38,10 @@ public class PlayerMoveListener implements Listener {
 
         ParkourSession session = parkourManager.getSession(player);
         if (session != null) {
+            if (ParkourManager.isFlying(player)) {
+                parkourManager.ejectFromParkour(player, "protection.fly-denied");
+                return;
+            }
             ConfigManager config = plugin.getConfigManager();
             // isOnGround() est déprécié (état envoyé par le client) mais reste le seul signal sans collision à recalculer par pas
             if (player.isOnGround()) {
