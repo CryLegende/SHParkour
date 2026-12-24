@@ -1,12 +1,11 @@
 package org.Cry_Legende.sHParkour.managers;
 
+import org.Cry_Legende.socle.Couleurs;
 import org.Cry_Legende.socle.FichierConfig;
 import org.Cry_Legende.socle.NomsJeu;
 import org.Cry_Legende.sHParkour.SHParkour;
 import org.Cry_Legende.sHParkour.utils.ParkourItems;
-import org.Cry_Legende.sHParkour.utils.Couleurs;
 import org.bukkit.command.PluginCommand;
-import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -26,11 +25,16 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.logging.Level;
+import java.util.regex.Pattern;
 
 public class ConfigManager {
 
     /** Sections de config.yml qui sont du contenu : les entrées d'exemple du jar n'y sont jamais recopiées dans le fichier du serveur. */
     private static final String[] CONTENUS_CONFIG = {"infini.recompenses.paliers", "infini.recompenses.scores"};
+    /** Objets donnés pendant un parcours (section parkour-items de config.yml). */
+    static final List<String> OBJETS = List.of("checkpoint", "restart", "leave", "toggle-players");
+    /** Nom de parcours, de zone ou de portail : il sert de nom de fichier, de clé YAML et de variable. */
+    private static final Pattern NOM = Pattern.compile("[A-Za-z0-9_-]+");
 
     private final SHParkour plugin;
     // Remplacés au rechargement, lus par tous les fils : volatile
@@ -51,7 +55,7 @@ public class ConfigManager {
 
     public void loadConfigs() {
         mainConfig = loadOrDefaults("config.yml");
-        messages = loadMessages();
+        messages = loadOrDefaults("messages.yml");
         applyConfig();
 
         parkoursFolder = new File(plugin.getDataFolder(), "parkours");
@@ -115,7 +119,7 @@ public class ConfigManager {
         try {
             return FichierConfig.charger(plugin, name, name.equals("config.yml") ? CONTENUS_CONFIG : new String[0]);
         } catch (IOException | InvalidConfigurationException e) {
-            plugin.getLogger().log(Level.SEVERE, name + " illisible, valeurs du jar utilisées : " + e.getMessage());
+            plugin.getLogger().severe(e.getMessage() + ". Les valeurs livrées avec le plugin sont utilisées.");
             YamlConfiguration empty = new YamlConfiguration();
             InputStream defaults = plugin.getResource(name);
             if (defaults != null) {
@@ -130,53 +134,22 @@ public class ConfigManager {
     }
 
     /**
-     * messages.yml du serveur, complété des messages nouveaux du jar (et avec celui du jar en valeurs par défaut). Au
-     * premier démarrage le fichier est créé à partir du jar, et les textes d'une section « messages: » de config.yml y
-     * sont repris.
-     */
-    private FileConfiguration loadMessages() {
-        File file = new File(plugin.getDataFolder(), "messages.yml");
-        if (!file.exists()) {
-            createMessagesFile(file);
-        }
-        return loadOrDefaults("messages.yml");
-    }
-
-    private void createMessagesFile(File file) {
-        plugin.saveResource("messages.yml", false);
-        ConfigurationSection legacy = mainConfig.getConfigurationSection("messages");
-        if (legacy == null) {
-            return;
-        }
-        YamlConfiguration created = YamlConfiguration.loadConfiguration(file);
-        int moved = 0;
-        for (String key : legacy.getKeys(true)) {
-            if (legacy.isString(key) && !legacy.getString(key).equals(created.getString(key))) {
-                created.set(key, legacy.getString(key));
-                moved++;
-            }
-        }
-        try {
-            created.save(file);
-            plugin.getLogger().info("messages.yml créé, " + moved + " texte(s) repris de la section 'messages' de config.yml (qui peut être supprimée).");
-        } catch (IOException e) {
-            plugin.getLogger().log(Level.WARNING, "messages.yml créé sans les textes de config.yml", e);
-        }
-    }
-
-    /**
      * Message de messages.yml : le texte du serveur, sinon celui du jar.
      */
     public String getMessage(String path) {
         String message = messages.getString(path);
-        if (message == null) {
-            message = "&cMessage non trouve: " + path;
-        }
-        String prefix = mainConfig.getString("prefix");
-        if (prefix == null) {
-            prefix = "";
-        }
-        return Couleurs.colorer(prefix + message);
+        return Couleurs.codes(mainConfig.getString("prefix", "") + (message == null ? path : message));
+    }
+
+    /** Case de la barre où cet objet est donné, -1 si config.yml en donne une qui n'existe pas. */
+    public int itemSlot(String item) {
+        int slot = mainConfig.getInt("parkour-items." + item + ".slot");
+        return slot >= 0 && slot <= 8 ? slot : -1;
+    }
+
+    /** Un point dans un nom couperait la clé YAML des temps en deux, « .. » sortirait du dossier des parcours. */
+    public static boolean isValidName(String name) {
+        return NOM.matcher(name).matches();
     }
 
     /** Commandes autorisées en parcours : la liste de config.yml plus /parkour et ses alias (calculée à chaque lecture de config.yml). */
@@ -218,7 +191,7 @@ public class ConfigManager {
     /** Texte de messages.yml sans préfixe, codes couleur traduits, "" s'il manque : mots insérés dans d'autres textes. */
     public String getText(String path) {
         String text = messages.getString(path);
-        return text == null ? "" : Couleurs.colorer(text);
+        return text == null ? "" : Couleurs.codes(text);
     }
 
     /** Format des dates de /parkour top (messages.yml top.date-format), celui du jar si le motif est invalide. */

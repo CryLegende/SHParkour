@@ -6,7 +6,6 @@
 # {parkour}, {time}, {record}, {ecart}, {seuil}, {de}, {index}, {player}, {medal}, {name}, {file},
 # {subs}, {worlds}, {count}, {page}, {pages}, {rank}, {date}, {temps}. Le mode infini a ses variables dans la section « infini ».
 # /parkour reload relit ce fichier ; une clé absente prend le texte du jar.
-# Au premier démarrage, les textes d'une section « messages: » de config.yml, si elle existe, sont repris ici.
 
 no-permission: "&7&l« &c&lSH &8&l» &7Vous n'avez pas la permission d'exécuter cette commande."
 player-only: "&7&l« &c&lSH &8&l» &7Cette commande ne peut être exécutée que par un joueur."

@@ -1,5 +1,8 @@
 package org.Cry_Legende.sHParkour.objects;
 
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.Cry_Legende.socle.Couleurs;
+
 import java.util.List;
 
 /**
@@ -13,5 +16,10 @@ public record Medal(String name, long maxTimeMs, List<String> commands) {
 
     public boolean valid() {
         return maxTimeMs > 0;
+    }
+
+    /** Le nom sans ses couleurs, pour une commande, une variable ou la console. */
+    public String plainName() {
+        return PlainTextComponentSerializer.plainText().serialize(Couleurs.composant(name));
     }
 }

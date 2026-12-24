@@ -1,6 +1,6 @@
 package org.Cry_Legende.sHParkour.infini;
 
-import org.Cry_Legende.sHParkour.utils.Couleurs;
+import org.Cry_Legende.socle.Couleurs;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
@@ -135,7 +135,7 @@ public final class RecompensesInfini {
         String brut = score > record ? e.messageRecord() : e.message();
         String message = remplacer(brut, joueur, zone, score, record);
         if (!message.isEmpty()) {
-            joueur.sendMessage(Couleurs.colorer(message));
+            joueur.sendMessage(Couleurs.codes(message));
         }
         for (String commande : e.commandes()) {
             String c = remplacer(commande, joueur, zone, score, record);

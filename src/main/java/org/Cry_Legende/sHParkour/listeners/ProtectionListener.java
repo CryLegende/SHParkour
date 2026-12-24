@@ -11,6 +11,7 @@ import org.bukkit.event.entity.EntityMountEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
 import org.bukkit.potion.PotionEffectType;
@@ -57,8 +58,6 @@ public class ProtectionListener implements Listener {
         }
     }
 
-    // Le reste de la classe est fourni pour la complétude.
-
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onCommandPreprocess(PlayerCommandPreprocessEvent event) {
         Player player = event.getPlayer();
@@ -92,9 +91,8 @@ public class ProtectionListener implements Listener {
         }
     }
 
-    // Mort pendant un parcours : l'inventaire porté est celui du parcours (le vrai est sauvegardé à part
-    // et restauré à la sortie). Rien ne doit tomber : ni les objets du parcours, ni des orbes d'expérience
-    // que la restauration du niveau rendrait une seconde fois.
+    // Mort pendant un parcours : l'inventaire porté est celui du parcours (le vrai est sauvegardé à part et rendu à la sortie).
+    // Rien ne tombe, ni objet ni orbe d'expérience : le joueur garde tout.
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPlayerDeath(PlayerDeathEvent event) {
         if (!parkourManager.isInParkour(event.getPlayer())) {
@@ -107,7 +105,7 @@ public class ProtectionListener implements Listener {
     }
 
     @EventHandler
-    public void onMoveCheckEffects(org.bukkit.event.player.PlayerMoveEvent event) {
+    public void onMoveCheckEffects(PlayerMoveEvent event) {
         Player player = event.getPlayer();
         if (parkourManager.isInParkour(player)) {
             List<PotionEffectType> forbidden = plugin.getConfigManager().getForbiddenEffects();

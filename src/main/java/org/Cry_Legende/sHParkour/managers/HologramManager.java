@@ -4,16 +4,15 @@ import de.oliver.fancyholograms.api.data.TextHologramData;
 import de.oliver.fancyholograms.api.hologram.Hologram;
 import org.Cry_Legende.sHParkour.SHParkour;
 import org.Cry_Legende.sHParkour.objects.Parkour;
+import org.Cry_Legende.socle.Couleurs;
 import org.bukkit.Bukkit;
-import org.Cry_Legende.sHParkour.utils.Couleurs;
-import org.bukkit.Color; // <<<< NOUVEL IMPORT
+import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Display;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.logging.Level;
 
 public class HologramManager {
@@ -128,11 +127,10 @@ public class HologramManager {
 
         data.setTextShadow(true);
         data.setBillboard(Display.Billboard.VERTICAL);
-        // <<<< CORRECTION: On définit une couleur explicitement transparente >>>>
         data.setBackground(Color.fromARGB(0, 0, 0, 0));
 
         List<String> processedLines = lines.stream()
-            .map(line -> Couleurs.colorer(line))
+            .map(Couleurs::codes)
             .map(line -> line.replace("{parkour_display_name}", parkour.getDisplayName()).replace("{parkour_name}", parkour.getInternalName()))
             .map(line -> (args.length > 0) ? line.replace("{checkpoint_index}", String.valueOf(args[0])) : line)
             .toList();
@@ -155,8 +153,7 @@ public class HologramManager {
                 plugin.getLogger().log(Level.SEVERE, "L'API FancyHolograms a retourné 'null' lors de la création de l'hologramme '" + name + "'.");
             }
         } catch (Exception e) {
-            plugin.getLogger().log(Level.SEVERE, "Une exception est survenue lors de la création de l'hologramme '" + name + "': " + e.getMessage());
-            e.printStackTrace();
+            plugin.getLogger().log(Level.SEVERE, "Hologramme '" + name + "' non créé", e);
         }
     }
 }

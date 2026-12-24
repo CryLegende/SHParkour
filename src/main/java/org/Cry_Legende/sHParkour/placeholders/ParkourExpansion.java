@@ -6,7 +6,6 @@ import org.Cry_Legende.sHParkour.managers.PlayerDataManager;
 import org.Cry_Legende.sHParkour.objects.Medal;
 import org.Cry_Legende.sHParkour.objects.MedalEvaluator;
 import org.Cry_Legende.sHParkour.objects.Parkour;
-import org.Cry_Legende.sHParkour.utils.Couleurs;
 import org.Cry_Legende.sHParkour.utils.TimeUtil;
 import org.bukkit.OfflinePlayer;
 import org.jetbrains.annotations.NotNull;
@@ -184,7 +183,7 @@ public class ParkourExpansion extends PlaceholderExpansion {
             return none;
         }
         Medal best = MedalEvaluator.best(parkour.getMedals(), position -> data.hasClaimedMedal(player.getUniqueId(), parkourName, position));
-        return best == null ? none : Couleurs.retirer(Couleurs.colorer(best.name()));
+        return best == null ? none : best.plainName();
     }
 
     /** Un temps lisible, unité comprise, selon les formats de messages.yml ; un temps absent a le sien, sans unité. */

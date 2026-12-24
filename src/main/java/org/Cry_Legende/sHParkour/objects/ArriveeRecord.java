@@ -1,7 +1,7 @@
 package org.Cry_Legende.sHParkour.objects;
 
 import org.Cry_Legende.sHParkour.utils.TimeUtil;
-import org.Cry_Legende.sHParkour.utils.Couleurs;
+import org.Cry_Legende.socle.Couleurs;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -52,10 +52,9 @@ public final class ArriveeRecord {
             if (ligne.length() > 0) {
                 ligne.append(' ');
             }
-            String nom = Couleurs.colorer(prochaine.name());
             ligne.append(textes.medaille()
-                .replace("{de}", de(Couleurs.retirer(nom)))
-                .replace("{medal}", nom)
+                .replace("{de}", de(prochaine.plainName()))
+                .replace("{medal}", Couleurs.codes(prochaine.name()))
                 .replace("{seuil}", seuil(prochaine.maxTimeMs())));
         }
         return ligne.toString();

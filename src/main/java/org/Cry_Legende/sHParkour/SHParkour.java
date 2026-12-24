@@ -13,8 +13,8 @@ import org.Cry_Legende.sHParkour.managers.*;
 import org.Cry_Legende.sHParkour.objects.Parkour;
 import org.Cry_Legende.sHParkour.placeholders.ParkourExpansion;
 import org.Cry_Legende.sHParkour.utils.ParkourItems;
+import org.Cry_Legende.socle.Socle;
 import org.bukkit.Bukkit;
-import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import org.Cry_Legende.sHInventoryPages.SHInventoryPages;
@@ -24,7 +24,6 @@ import java.util.Objects;
 
 public final class SHParkour extends JavaPlugin {
 
-    private static SHParkour instance;
     private ConfigManager configManager;
     private ParkourManager parkourManager;
     private ResumeManager resumeManager;
@@ -37,12 +36,9 @@ public final class SHParkour extends JavaPlugin {
     private PacketListenerCommon paquetsInfini;
     private ParkourExpansion expansion;
 
-    private ISHInventoryPagesAPI shInventoryPagesAPI = null;
-
     @Override
     public void onEnable() {
-        instance = this;
-        declarerPermissions();
+        Socle.demarrer(this);
 
         // Vérification des dépendances
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") == null || !FancyHologramsPlugin.isEnabled()) {
@@ -51,20 +47,13 @@ public final class SHParkour extends JavaPlugin {
             return;
         }
 
-        // AJOUT: Hook avec SHInventoryPages
-        Plugin shInventoryPlugin = Bukkit.getPluginManager().getPlugin("SHInventoryPages");
-        if (shInventoryPlugin instanceof SHInventoryPages && shInventoryPlugin.isEnabled()) {
-            this.shInventoryPagesAPI = ((SHInventoryPages) shInventoryPlugin).getApi();
-            if (this.shInventoryPagesAPI != null) {
-            } else {
-                getLogger().warning("Could not retrieve SHInventoryPages API, page switch blocking will not work.");
-            }
-        } else {
-            getLogger().warning("SHInventoryPages plugin not found or not enabled. Page switch blocking will not work.");
-            // Tu peux décider si c'est une dépendance dure et désactiver ton plugin ici si nécessaire.
-            // Pour l'instant, on le laisse comme une dépendance optionnelle.
+        ISHInventoryPagesAPI pages = null;
+        if (Bukkit.getPluginManager().getPlugin("SHInventoryPages") instanceof SHInventoryPages plugin && plugin.isEnabled()) {
+            pages = plugin.getApi();
         }
-        // FIN AJOUT
+        if (pages == null) {
+            getLogger().warning("SHInventoryPages ne répond pas : les pages d'inventaire ne seront pas bloquées pendant un parcours.");
+        }
 
         // Initialisation des managers
         ParkourItems.init(this);
@@ -73,9 +62,8 @@ public final class SHParkour extends JavaPlugin {
         this.playerStateManager = new PlayerStateManager(this);
         this.playerDataManager = new PlayerDataManager(this);
         this.hologramManager = new HologramManager(this);
-        // MODIFICATION: Passer l'API au ParkourManager
-        this.parkourManager = new ParkourManager(this, shInventoryPagesAPI); // Passage de l'API
-        this.resumeManager = new ResumeManager(this, shInventoryPagesAPI);
+        this.parkourManager = new ParkourManager(this, pages);
+        this.resumeManager = new ResumeManager(this, pages);
 
         // Chargement des données
         configManager.loadConfigs();
@@ -150,9 +138,6 @@ public final class SHParkour extends JavaPlugin {
         }
     }
 
-    public static SHParkour getInstance() {
-        return instance;
-    }
 
     public ConfigManager getConfigManager() {
         return configManager;
@@ -188,29 +173,5 @@ public final class SHParkour extends JavaPlugin {
 
     public BlockManager getBlockManager() {
         return blockManager;
-    }
-
-    // AJOUT: Getter pour l'API (si d'autres classes en ont besoin, bien que ParkourManager soit le point central ici)
-    public ISHInventoryPagesAPI getShInventoryPagesAPI() {
-        return shInventoryPagesAPI;
-    }
-    // FIN AJOUT
-
-    /**
-     * Les permissions de plugin.yml que le serveur ne connaît pas encore. Un chargement à chaud (PlugMan) ne les déclare
-     * pas, et une permission inconnue est refusée à tout joueur qui n'est pas op.
-     */
-    private void declarerPermissions() {
-        var pm = getServer().getPluginManager();
-        int n = 0;
-        for (org.bukkit.permissions.Permission p : getPluginMeta().getPermissions()) {
-            if (pm.getPermission(p.getName()) == null) {
-                pm.addPermission(p);
-                n++;
-            }
-        }
-        if (n > 0) {
-            getLogger().info(n + " permission(s) déclarée(s) au serveur, absentes après un chargement à chaud.");
-        }
     }
 }

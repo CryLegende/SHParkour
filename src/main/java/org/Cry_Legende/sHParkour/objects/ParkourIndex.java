@@ -96,8 +96,8 @@ public final class ParkourIndex<P> {
         return w == null ? NONE : w.holoArray;
     }
 
-    /** Nombre de plaques indexées (tests, journal). */
-    public int plateCount() {
+    /** Nombre de plaques indexées (essais). */
+    int plateCount() {
         int total = 0;
         for (World<P> w : worlds.values()) {
             total += w.plates.size();

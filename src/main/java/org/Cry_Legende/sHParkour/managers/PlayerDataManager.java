@@ -164,7 +164,7 @@ public class PlayerDataManager {
             try {
                 uuid = UUID.fromString(uuidString);
             } catch (IllegalArgumentException e) {
-                plugin.getLogger().warning("UUID invalide trouve dans playerdata.yml: " + uuidString);
+                plugin.getLogger().warning("playerdata.yml : UUID invalide ignoré : " + uuidString);
                 continue;
             }
             ConfigurationSection section = playersSection.getConfigurationSection(uuidString);
@@ -253,7 +253,7 @@ public class PlayerDataManager {
             }
         }
 
-        plugin.getLogger().info("Donnees de " + bestTimes.size() + " joueurs chargees, " + scoresInfini.size() + " avec un score du mode infini.");
+        plugin.getLogger().info("Données de " + bestTimes.size() + " joueurs chargées, " + scoresInfini.size() + " avec un score du mode infini.");
         resolveMissingNames();
     }
 
@@ -289,14 +289,14 @@ public class PlayerDataManager {
         }
         if (resolved > 0) {
             dirty = true;
-            plugin.getLogger().info(resolved + " pseudos de joueurs retrouves pour les classements.");
+            plugin.getLogger().info(resolved + " pseudos de joueurs retrouvés pour les classements.");
         }
     }
 
     /** Sauvegarde synchrone (arrêt du plugin, commande admin). */
     public void savePlayerData() {
         if (writeNow()) {
-            plugin.getLogger().info("Toutes les donnees des joueurs ont ete sauvegardees.");
+            plugin.getLogger().info("Toutes les données des joueurs ont été sauvegardées.");
         }
     }
 

@@ -67,7 +67,7 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
                 handleTop(sender, args);
                 break;
             case "endless":
-                plugin.getCommandesInfini().admin(sender, java.util.Arrays.copyOfRange(args, 1, args.length));
+                plugin.getCommandesInfini().admin(sender, Arrays.copyOfRange(args, 1, args.length));
                 break;
             case "reprendre":
                 if (sender instanceof Player player) {
@@ -242,12 +242,10 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
             case "setrespawn":
                 parkour.setRespawn(player.getLocation());
                 player.sendMessage(plugin.getConfigManager().getMessage("setup.set-respawn").replace("{parkour}", parkour.getDisplayName()));
-                parkour.save();
                 break;
             case "setendspawn":
                 parkour.setEndSpawn(player.getLocation());
                 player.sendMessage(plugin.getConfigManager().getMessage("setup.set-endspawn").replace("{parkour}", parkour.getDisplayName()));
-                parkour.save();
                 break;
             case "setname":
                 if (args.length < 4) {
@@ -259,7 +257,6 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
                 player.sendMessage(plugin.getConfigManager().getMessage("setup.set-displayname")
                     .replace("{parkour}", parkourName)
                     .replace("{name}", newName));
-                parkour.save();
                 break;
             default:
                 player.sendMessage(plugin.getConfigManager().getMessage("setup.unknown-option"));
@@ -267,7 +264,6 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
         }
 
         if (needsVisualUpdate) {
-            parkour.save();
             plugin.getHologramManager().deleteHolograms(parkour);
             plugin.getBlockManager().placeParkourBlocks(parkour);
         }
@@ -306,7 +302,7 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(plugin.getConfigManager().getMessage("reset-time-success")
                 .replace("{player}", targetName)
                 .replace("{parkour}", displayName));
-            plugin.getLogger().info(sender.getName() + " a retire le temps de " + targetName + " (" + target + ") sur '"
+            plugin.getLogger().info(sender.getName() + " a retiré le temps de " + targetName + " (" + target + ") sur '"
                 + internalName + "' : " + TimeUtil.formatTime(removedTime) + "s");
             playerDataManager.savePlayerDataAsync();
         } else {
@@ -403,7 +399,7 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
 
         String subCommand = args[0].toLowerCase();
         if (subCommand.equals("endless")) {
-            return plugin.getCommandesInfini().completerAdmin(sender, java.util.Arrays.copyOfRange(args, 1, args.length));
+            return plugin.getCommandesInfini().completerAdmin(sender, Arrays.copyOfRange(args, 1, args.length));
         }
         if (args.length == 2) {
             if (subCommand.equals("delete") || subCommand.equals("setup") || subCommand.equals("resettime") || subCommand.equals("rt") || subCommand.equals("top")) {

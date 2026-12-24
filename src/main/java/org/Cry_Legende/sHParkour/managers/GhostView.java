@@ -21,6 +21,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.util.TriState;
 import org.Cry_Legende.socle.Numeros;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.potion.PotionEffectType;
@@ -42,13 +43,13 @@ import java.util.logging.Logger;
  * voir normalement.
  * <p>
  * Chez le spectateur seulement : le drapeau « invisible » est ajouté aux métadonnées de chaque fantôme, leur équipement
- * (armure, objets en main) n'est pas montré, et l'équipe que leur donne le plugin de la liste des joueurs (TAB…) est
- * mise de côté puis rendue à la fin. Ni poussée ni pseudo vanilla ; le pseudo flottant (UnlimitedNameTags) reste.
+ * (armure, objets en main) n'est pas montré, et l'équipe que leur donne le plugin de la liste des joueurs est mise de côté
+ * puis rendue à la fin. Ni poussée ni pseudo vanilla ; le pseudo flottant reste.
  * <p>
  * Le spectateur lui-même reste visible pour tout le monde et voit sa main normalement.
  */
 public final class GhostView {
-    /** Métadonnées (26.3) : drapeaux de toute entité. */
+    /** Drapeaux de toute entité (feu, accroupi, invisible...). */
     private static final int FLAGS = Numeros.DRAPEAUX;
     private static final byte INVISIBLE = 0x20;
     private static final EquipmentSlot[] SLOTS = {EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND, EquipmentSlot.BOOTS,
@@ -58,7 +59,7 @@ public final class GhostView {
 
     private final String team;
     private final Map<UUID, Viewer> viewers = new ConcurrentHashMap<>();
-    /** Équipe de chaque pseudo d'après les paquets envoyés (celle de TAB en général) : rendue à la fin. */
+    /** Équipe de chaque pseudo d'après les paquets envoyés (celle de la liste des joueurs en général) : rendue à la fin. */
     private final Map<String, String> teamOf = new ConcurrentHashMap<>();
     private PacketListenerCommon listener;
     private final Logger log;
@@ -124,15 +125,6 @@ public final class GhostView {
         }
     }
 
-    public boolean sees(UUID viewer, int entityId) {
-        Viewer state = viewers.get(viewer);
-        return state != null && state.ghosts.containsKey(entityId);
-    }
-
-    public boolean watching(UUID viewer) {
-        return viewers.containsKey(viewer);
-    }
-
     /** Le spectateur voit ce joueur en fantôme. Fil principal. */
     public void add(Player viewer, Player ghost) {
         addAll(viewer, List.of(ghost));
@@ -191,8 +183,8 @@ public final class GhostView {
         }
     }
 
-    /** Le spectateur revoit ce joueur normalement (ghost peut être hors ligne : seul son pseudo sert). Fil principal. */
-    public void remove(Player viewer, UUID viewerId, int ghostId, Player ghost) {
+    /** Ce joueur s'en va : il n'est plus un fantôme chez ce spectateur. Fil principal. */
+    private void remove(Player viewer, UUID viewerId, int ghostId) {
         Viewer state = viewers.get(viewerId);
         if (state == null) {
             return;
@@ -215,10 +207,6 @@ public final class GhostView {
         } else if (state.teamed.remove(name)) {
             send(viewer, new WrapperPlayServerTeams(team, WrapperPlayServerTeams.TeamMode.REMOVE_ENTITIES, NO_INFO, name));
             giveBack(viewer, List.of(name));
-        }
-        if (ghost != null && ghost.isOnline() && ghost.getEntityId() == ghostId) {
-            send(viewer, new WrapperPlayServerEntityMetadata(ghostId, List.of(new EntityData<>(FLAGS, EntityDataTypes.BYTE, flags(ghost)))));
-            send(viewer, new WrapperPlayServerEntityEquipment(ghostId, equipment(ghost)));
         }
     }
 
@@ -243,7 +231,7 @@ public final class GhostView {
         giveBack(viewer, List.copyOf(state.teamed));
         state.teamed.clear();
         Map<Integer, Player> online = new HashMap<>();
-        for (Player player : org.bukkit.Bukkit.getOnlinePlayers()) {
+        for (Player player : Bukkit.getOnlinePlayers()) {
             online.put(player.getEntityId(), player);
         }
         for (Integer id : state.ghosts.keySet()) {
@@ -256,21 +244,10 @@ public final class GhostView {
         state.ghosts.clear();
     }
 
-    /** Fantômes de ce spectateur (numéros d'entité). */
-    public Collection<Integer> ghostsOf(UUID viewer) {
-        Viewer state = viewers.get(viewer);
-        return state == null ? List.of() : List.copyOf(state.ghosts.keySet());
-    }
-
-    public Set<UUID> viewers() {
-        return Set.copyOf(viewers.keySet());
-    }
-
     /** Tout le monde revoit tout le monde. Fil principal. */
-    public void clear() {
-        for (UUID viewerId : viewers()) {
-            Player viewer = org.bukkit.Bukkit.getPlayer(viewerId);
-            rendre(viewer, viewerId);
+    private void clear() {
+        for (UUID viewerId : Set.copyOf(viewers.keySet())) {
+            rendre(Bukkit.getPlayer(viewerId), viewerId);
         }
         viewers.clear();
     }
@@ -293,10 +270,10 @@ public final class GhostView {
             own.ghosts.clear();
         }
         int id = player.getEntityId();
-        for (UUID viewerId : viewers()) {
+        for (UUID viewerId : Set.copyOf(viewers.keySet())) {
             Viewer state = viewers.get(viewerId);
             if (state != null && state.ghosts.containsKey(id)) {
-                remove(org.bukkit.Bukkit.getPlayer(viewerId), viewerId, id, null);
+                remove(Bukkit.getPlayer(viewerId), viewerId, id);
             }
         }
     }

@@ -5,6 +5,7 @@ import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.Cry_Legende.sHInventoryPages.api.ISHInventoryPagesAPI;
+import org.Cry_Legende.socle.Couleurs;
 import org.Cry_Legende.socle.NomsJeu;
 import org.Cry_Legende.sHParkour.SHParkour;
 import org.Cry_Legende.sHParkour.objects.ArriveeRecord;
@@ -17,7 +18,6 @@ import org.Cry_Legende.sHParkour.objects.PassageCheckpoint;
 import org.Cry_Legende.sHParkour.objects.PlayerState;
 import org.Cry_Legende.sHParkour.utils.ParkourItems;
 import org.Cry_Legende.sHParkour.utils.LocationUtil;
-import org.Cry_Legende.sHParkour.utils.Couleurs;
 import org.Cry_Legende.sHParkour.utils.TimeUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -37,7 +37,6 @@ import org.jetbrains.annotations.Nullable;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -54,7 +53,7 @@ public class ParkourManager {
     // Lues par les écouteurs de mouvement de tous les fils (régions comprises) : tables concurrentes
     private final Map<String, Parkour> parkours = new ConcurrentHashMap<>();
     /**
-     * Parcours dont un monde n'est pas encore chargé (PhantomWorlds charge des mondes après onEnable) :
+     * Parcours dont un monde n'est pas encore chargé (des mondes se chargent après onEnable) :
      * nom de fichier -> mondes attendus. Le fichier n'est pas touché, le parcours est créé au chargement du monde.
      */
     private final Map<String, Set<String>> pendingParkours = new TreeMap<>();
@@ -66,9 +65,8 @@ public class ParkourManager {
     private BukkitTask actionbarTask;
     private BukkitTask heldTask;
     /**
-     * Métadonnée posée sur le joueur pendant toute la durée d'un parcours.
-     * Les autres plugins maison (SHTempFly, SHDoubleJump) la lisent pour se mettre
-     * en retrait : aucune dépendance de compilation n'est nécessaire de leur côté.
+     * Métadonnée posée sur le joueur pendant toute la durée d'un parcours. Les autres plugins (vol temporaire, double saut, duels,
+     * téléportations entre joueurs) la lisent pour se mettre en retrait, sans dépendre de celui-ci.
      */
     public static final String ACTIVE_METADATA_TAG = "shparkour.active";
 
@@ -222,13 +220,6 @@ public class ParkourManager {
         plugin.getLogger().info("Tous les parcours ont été rechargés.");
     }
 
-    /** Noms internes (en minuscules) des parcours de ce serveur, y compris ceux qui attendent le chargement de leur monde. */
-    public Set<String> knownParkourNames() {
-        Set<String> names = new HashSet<>(parkours.keySet());
-        names.addAll(pendingParkours.keySet());
-        return names;
-    }
-
     public void startParkour(Player player, Parkour parkour) {
         // Une partie du mode infini en cours : un seul mode à la fois
         if (plugin.getInfini().joue(player)) {
@@ -335,7 +326,7 @@ public class ParkourManager {
             plugin.getPlayerDataManager().savePlayerDataAsync();
             sendRecordLine(player, parkour, time, result.previousBest());
             // Trace console de chaque arrivée : sert à vérifier après coup un temps suspect.
-            plugin.getLogger().info(player.getName() + " a termine '" + parkour.getInternalName() + "' en " + formattedTime + "s"
+            plugin.getLogger().info(player.getName() + " a terminé '" + parkour.getInternalName() + "' en " + formattedTime + "s"
                 + (result.newBest() ? " (record, ancien : " + TimeUtil.formatTime(result.previousBest()) + ")" : ""));
             handleRewards(player, parkour, result.firstCompletion());
             handleMedals(player, parkour, time, formattedTime);
@@ -396,7 +387,6 @@ public class ParkourManager {
 
     private void safeTeleport(Player player, Location location) {
         // PlayerTeleportEvent est appelé pendant teleport() : le marqueur ne survit pas à l'appel
-        // (l'ancienne métadonnée restait posée quand le joueur n'était plus en parcours).
         pluginTeleports.add(player.getUniqueId());
         try {
             player.teleport(location);
@@ -491,10 +481,9 @@ public class ParkourManager {
         for (int position : MedalEvaluator.reached(medals, time, p -> data.hasClaimedMedal(uuid, parkourName, p))) {
             Medal medal = medals.get(position);
             data.setMedalClaimed(uuid, parkourName, position);
-            String coloredName = Couleurs.colorer(medal.name());
-            String plainName = Couleurs.retirer(coloredName);
+            String plainName = medal.plainName();
             player.sendMessage(plugin.getConfigManager().getMessage("medal-earned")
-                .replace("{medal}", coloredName).replace("{parkour}", parkour.getDisplayName()));
+                .replace("{medal}", Couleurs.codes(medal.name())).replace("{parkour}", parkour.getDisplayName()));
             plugin.getLogger().info(player.getName() + " a obtenu la médaille '" + plainName + "' sur '" + parkourName + "' en " + formattedTime + "s");
             for (String cmd : medal.commands()) {
                 String processedCmd = cmd
@@ -742,7 +731,7 @@ public class ParkourManager {
                     String format = plugin.getConfigManager().getActionbarFormat();
                     String time = TimeUtil.formatTime(session.getElapsedTime());
                     String message = format.replace("{parkour_display_name}", parkour.getDisplayName()).replace("{time}", time);
-                    player.sendActionBar(LegacyComponentSerializer.legacyAmpersand().deserialize(message));
+                    player.sendActionBar(Couleurs.composant(message));
                 });
             }
         }.runTaskTimer(plugin, 0L, 20L);
@@ -766,15 +755,15 @@ public class ParkourManager {
         int slot = config.getInt(basePath + ".slot");
         Material material = NomsJeu.materiau(config.getString(basePath + ".material", "STONE"), plugin.getLogger(),
             "config.yml, " + basePath + ".material");
-        String name = config.getString(basePath + ".name", "&cNom d'item non trouvé");
+        String name = config.getString(basePath + ".name", itemName);
         List<String> lore = config.getStringList(basePath + ".lore");
         ItemStack item = new ItemStack(material != null ? material : Material.STONE);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            meta.displayName(LegacyComponentSerializer.legacyAmpersand().deserialize(name));
+            meta.displayName(Couleurs.composant(name));
             List<Component> loreComponents = new ArrayList<>();
             for (String line : lore) {
-                loreComponents.add(LegacyComponentSerializer.legacyAmpersand().deserialize(line).colorIfAbsent(NamedTextColor.GRAY));
+                loreComponents.add(Couleurs.composant(line).colorIfAbsent(NamedTextColor.GRAY));
             }
             meta.lore(loreComponents);
             ParkourItems.mark(meta);
