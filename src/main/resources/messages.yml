@@ -164,14 +164,14 @@ infini:
   score-premier: "&7&l« &7Score &r&l{score} &8• &7Vous êtes &apremier du classement &8&l»"
   record-depasse: "&7&l« &e&lSH &8&l» &7Vous avez battu votre ancien record !"
   # Fin de partie
-  chute: "&7&l« &c&lSH &8&l» &cVous êtes tombés&7, vous avez fait &r{score} jumps"
+  chute: "&7&l« &c&lSH &8&l» &cVous êtes tombé&7, vous avez fait &r{score} jumps"
   fin: "&7&l« &c&lSH &8&l» &7Fin du mode parcours, raison : "
   arret: "&7&l« &e&lSH &8&l» &7Vous avez arrêté le parcours, vous avez fait &r{score} jumps"
   record: "&7&l« &e&lSH &8&l» &7Vous avez battu votre ancien record qui était de &f{ancien} jumps &7!"
   erreur: "&7&l« &c&lSH &8&l» &7Impossible de lancer le parcours pour le moment, réessayez dans un instant."
   raisons:
     inactif: "Vous étiez AFK"
-    teleport: "Vous vous êtes téléportés"
+    teleport: "Vous vous êtes téléporté"
     vol: "Vous avez quitté les blocs en vol"
     porte: "Vous étiez porté"
     erreur: "Départ impossible"
