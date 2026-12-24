@@ -1,6 +1,6 @@
 package org.Cry_Legende.sHParkour.objects;
 
-import org.Cry_Legende.sHParkour.NomsJeu;
+import org.Cry_Legende.socle.NomsJeu;
 import org.Cry_Legende.sHParkour.SHParkour;
 import org.Cry_Legende.sHParkour.utils.LocationUtil;
 import org.bukkit.Location;

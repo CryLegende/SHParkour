@@ -1,6 +1,6 @@
 package org.Cry_Legende.sHParkour.infini;
 
-import org.Cry_Legende.sHParkour.FichierConfig;
+import org.Cry_Legende.socle.FichierConfig;
 import org.Cry_Legende.sHParkour.SHParkour;
 import org.Cry_Legende.sHParkour.managers.ConfigManager;
 import org.bukkit.Bukkit;

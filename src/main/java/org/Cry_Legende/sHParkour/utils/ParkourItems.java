@@ -1,6 +1,6 @@
 package org.Cry_Legende.sHParkour.utils;
 
-import org.Cry_Legende.sHParkour.Dons;
+import org.Cry_Legende.socle.Dons;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;

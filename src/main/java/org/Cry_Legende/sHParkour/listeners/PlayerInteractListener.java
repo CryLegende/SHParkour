@@ -1,6 +1,6 @@
 package org.Cry_Legende.sHParkour.listeners;
 
-import org.Cry_Legende.sHParkour.NomsJeu;
+import org.Cry_Legende.socle.NomsJeu;
 import org.Cry_Legende.sHParkour.SHParkour;
 import org.Cry_Legende.sHParkour.managers.ParkourManager;
 import org.Cry_Legende.sHParkour.objects.ParkourSession;

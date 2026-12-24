@@ -1,6 +1,6 @@
 package org.Cry_Legende.sHParkour.infini;
 
-import org.Cry_Legende.sHParkour.NomsJeu;
+import org.Cry_Legende.socle.NomsJeu;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
