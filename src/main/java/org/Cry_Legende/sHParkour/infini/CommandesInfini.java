@@ -215,6 +215,10 @@ public final class CommandesInfini implements CommandExecutor, TabCompleter {
                 dire(sender, "player-only");
                 return;
             }
+            if (!ConfigManager.isValidName(nom)) {
+                dire(sender, "name-invalid");
+                return;
+            }
             if (zone != null) {
                 dire(sender, "infini.admin.zone-existe", "{zone}", nom);
                 return;
@@ -304,6 +308,10 @@ public final class CommandesInfini implements CommandExecutor, TabCompleter {
             case "add" -> {
                 if (!(sender instanceof Player joueur)) {
                     dire(sender, "player-only");
+                    return;
+                }
+                if (!ConfigManager.isValidName(nom)) {
+                    dire(sender, "name-invalid");
                     return;
                 }
                 String zone = args.length > 3 ? args[3].toLowerCase(Locale.ROOT) : "";

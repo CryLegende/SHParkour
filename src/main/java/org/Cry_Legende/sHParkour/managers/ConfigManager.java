@@ -273,7 +273,7 @@ public class ConfigManager {
             Files.writeString(parkourFile.toPath(), fileContent, StandardCharsets.UTF_8);
             return true;
         } catch (IOException e) {
-            plugin.getLogger().log(Level.SEVERE, "Impossible de creer le fichier de parcours pour " + parkourName, e);
+            plugin.getLogger().log(Level.SEVERE, "Impossible de créer le fichier du parcours " + parkourName, e);
             return false;
         }
     }

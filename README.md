@@ -172,7 +172,7 @@ Vol, téléportation, ender pearls, effets (vitesse, saut, lévitation, chute le
 
 | Commande | Alias | Description | Permission |
 |---|---|---|---|
-| `/parkour create <nom>` | `/shpk create <nom>`, `/shparkour create <nom>` | Crée un parcours. | `shparkour.admin.create` |
+| `/parkour create <nom>` | `/shpk create <nom>`, `/shparkour create <nom>` | Crée un parcours. Le nom ne prend que des lettres sans accent, des chiffres, `-` et `_`. | `shparkour.admin.create` |
 | `/parkour delete <nom>` | `/shpk delete <nom>`, `/shparkour delete <nom>` | Supprime un parcours. | `shparkour.admin.delete` |
 | `/parkour setup <nom> <option>` | `/shpk setup <nom> <option>`, `/shparkour setup <nom> <option>` | `setstart`, `setend`, `addcheckpoint`, `editcheckpoint`, `deletecheckpoint`, `setrespawn`, `setendspawn`, `setname`. | `shparkour.admin.setup` |
 | `/parkour reload` | `/shpk reload`, `/shparkour reload` | Recharge `config.yml`, `messages.yml`, `infini.yml` et les parcours (médailles comprises). Un fichier qui n'est pas du YAML valide n'est pas appliqué : rien n'est rechargé et le fichier est nommé. | `shparkour.admin.reload` |

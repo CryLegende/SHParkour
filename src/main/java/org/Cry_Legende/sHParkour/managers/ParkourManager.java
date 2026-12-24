@@ -648,13 +648,16 @@ public class ParkourManager {
         return playerSessions.containsKey(player.getUniqueId());
     }
 
-    public void createParkour(String name) {
-        if (plugin.getConfigManager().createParkourFile(name)) {
-            Parkour parkour = new Parkour(plugin, name);
-            parkours.put(name.toLowerCase(), parkour);
-            plugin.getBlockManager().placeParkourBlocks(parkour);
-            rebuildIndex();
+    /** Crée le fichier du parcours à partir du modèle, puis le parcours. Faux si le fichier n'a pas pu être écrit (dit en console). */
+    public boolean createParkour(String name) {
+        if (!plugin.getConfigManager().createParkourFile(name)) {
+            return false;
         }
+        Parkour parkour = new Parkour(plugin, name);
+        parkours.put(name.toLowerCase(), parkour);
+        plugin.getBlockManager().placeParkourBlocks(parkour);
+        rebuildIndex();
+        return true;
     }
 
     public void deleteParkour(String name) {

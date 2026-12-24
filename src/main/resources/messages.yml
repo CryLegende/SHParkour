@@ -11,7 +11,10 @@ no-permission: "&7&l« &c&lSH &8&l» &7Vous n'avez pas la permission d'exécuter
 player-only: "&7&l« &c&lSH &8&l» &7Cette commande ne peut être exécutée que par un joueur."
 parkour-not-found: "&7&l« &c&lSH &8&l» &7Le parcours '&c{parkour}&7' n'a pas été trouvé."
 parkour-already-exists: "&7&l« &c&lSH &8&l» &7Un parcours avec le nom '&c{parkour}&7' existe déjà."
+# Nom donné à un parcours, une zone ou un portail
+name-invalid: "&7&l« &c&lSH &8&l» &7Nom &cinvalide &7: lettres sans accent, chiffres, « - » et « _ »."
 parkour-created: "&7&l« &a&lSH &8&l» &7Le parcours '&a{parkour}&7' a été créé ! Utilisez &b/parkour setup {parkour} &7pour le configurer."
+parkour-create-failed: "&7&l« &c&lSH &8&l» &7Le fichier du parcours '&c{parkour}&7' n'a &cpas pu être écrit &7(voir la console)."
 parkour-deleted: "&7&l« &a&lSH &8&l» &7Le parcours '&a{parkour}&7' a été supprimé."
 parkour-reloaded: "&7&l« &a&lSH &8&l» &7La configuration des parcours a été rechargée &aavec succès&7."
 reset-time-success: "&7&l« &a&lSH &8&l» &7Le temps du joueur &a{player} &7sur le parcours &b{parkour} &7a été réinitialisé &aavec succès&7."

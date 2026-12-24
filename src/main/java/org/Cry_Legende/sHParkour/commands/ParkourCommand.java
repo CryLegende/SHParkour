@@ -2,6 +2,7 @@ package org.Cry_Legende.sHParkour.commands;
 
 import org.Cry_Legende.sHParkour.SHParkour;
 import org.Cry_Legende.sHParkour.infini.CommandesInfini;
+import org.Cry_Legende.sHParkour.managers.ConfigManager;
 import org.Cry_Legende.sHParkour.managers.ParkourManager;
 import org.Cry_Legende.sHParkour.managers.PlayerDataManager;
 import org.Cry_Legende.sHParkour.objects.Parkour;
@@ -103,13 +104,18 @@ public class ParkourCommand implements CommandExecutor, TabCompleter {
             return;
         }
         String parkourName = args[1];
-        if (parkourManager.getParkour(parkourName) != null || parkourManager.isPending(parkourName)) {
+        if (!ConfigManager.isValidName(parkourName)) {
+            sender.sendMessage(plugin.getConfigManager().getMessage("name-invalid"));
+            return;
+        }
+        // Le fichier aussi : un parcours dont le fichier est illisible n'est pas chargé, mais il existe
+        if (parkourManager.getParkour(parkourName) != null || plugin.getConfigManager().getParkourFile(parkourName).exists()) {
             sender.sendMessage(plugin.getConfigManager().getMessage("parkour-already-exists").replace("{parkour}", parkourName));
             return;
         }
 
-        parkourManager.createParkour(parkourName);
-        sender.sendMessage(plugin.getConfigManager().getMessage("parkour-created").replace("{parkour}", parkourName));
+        sender.sendMessage(plugin.getConfigManager().getMessage(parkourManager.createParkour(parkourName) ? "parkour-created" : "parkour-create-failed")
+            .replace("{parkour}", parkourName));
     }
 
     private void handleDelete(CommandSender sender, String[] args) {
