@@ -1,6 +1,7 @@
 package org.Cry_Legende.sHParkour.objects;
 
 import org.Cry_Legende.sHParkour.utils.ParkourItems;
+import org.Cry_Legende.socle.DialogBlindness;
 import org.bukkit.GameMode;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -49,7 +50,8 @@ public class PlayerState {
         this.exhaustion = player.getExhaustion();
         this.level = player.getLevel();
         this.exp = player.getExp();
-        this.potionEffects = player.getActivePotionEffects();
+        // sans le fond noir d'une fenêtre ouverte : rendu à la fin du parcours, il ne partirait plus
+        this.potionEffects = DialogBlindness.effects(player);
         this.allowFlight = player.getAllowFlight();
         this.token = UUID.randomUUID().toString();
         this.heldItems = new ArrayList<>();
