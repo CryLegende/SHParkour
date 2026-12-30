@@ -4,7 +4,6 @@ import org.Cry_Legende.socle.FichierConfig;
 import org.Cry_Legende.sHParkour.SHParkour;
 import org.Cry_Legende.sHParkour.managers.ConfigManager;
 import org.bukkit.Bukkit;
-import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
@@ -330,10 +329,6 @@ public final class ManagerInfini {
         return regles;
     }
 
-    RecompensesInfini recompenses() {
-        return recompenses;
-    }
-
     // ------------------------------------------------------------------ parties
 
     public PartieInfinie partie(Player joueur) {
@@ -400,15 +395,9 @@ public final class ManagerInfini {
 
     /**
      * Lance une partie pour ce joueur, dans la zone nommée ou la moins occupée, après avoir vérifié qu'il peut jouer ; le joueur
-     * est prévenu de ce qui l'en empêche. Il l'a demandé : s'il vole ou s'il est assis, il est posé sur le premier bloc. À appeler sur
-     * le fil du joueur.
+     * est prévenu de ce qui l'en empêche. À appeler sur le fil du joueur.
      */
     public void demarrer(Player joueur, String nomZone) {
-        demarrer(joueur, nomZone, true);
-    }
-
-    /** {@code demande} faux : le joueur passe un portail, peut-être sans le vouloir ; en vol, en élytres ou porté, rien ne se lance. */
-    void demarrer(Player joueur, String nomZone, boolean demande) {
         ConfigManager messages = plugin.getConfigManager();
         ReglesInfini r = regles;
         if (!r.actif()) {
@@ -446,7 +435,7 @@ public final class ManagerInfini {
             joueur.sendMessage(messages.getMessage("infini.complet"));
             return;
         }
-        if (demande ? joueur.getGameMode() == GameMode.SPECTATOR : joueur.isInsideVehicle() || joueur.isFlying() || joueur.isGliding()) {
+        if (joueur.isInsideVehicle() || joueur.isFlying() || joueur.isGliding()) {
             joueur.sendMessage(messages.getMessage("infini.pas-maintenant"));
             return;
         }

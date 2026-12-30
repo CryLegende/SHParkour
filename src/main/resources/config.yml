@@ -184,9 +184,6 @@ infini:
     expert:
       min: 4
       max: 5
-    # Le plus grand écart où le bloc suivant peut être un cran plus haut (0 à 4). À 4, il faut presque toute la portée d'un saut parti à
-    # l'arrêt. Au même niveau, un écart de 5 ne passe pas à l'arrêt : il faut l'élan du saut d'avant.
-    montee-max: 4
   # Zone en difficulté « progressive » : facile au début, puis chaque palier à partir de ce score
   progression:
     moyen: 10
@@ -196,39 +193,18 @@ infini:
   # Blocs envoyés au joueur (blocs pleins). Plusieurs : tirés au hasard.
   blocs:
     - PRISMARINE
-  # Ceux d'une difficulté, à la place de « blocs » : la couleur dit au joueur que les sauts s'allongent. Liste vide : « blocs »
-  blocs-par-difficulte:
-    facile:
-    moyen:
-    difficile:
-    expert:
   # chaque : un bloc tiré à chaque saut ; depart : le même pendant toute la partie
   choix-du-bloc: chaque
   # Blocs envoyés d'avance après le bloc visé
   blocs-devant: 1
-  # Départ. 0 : un seul bloc, le joueur regarde où il regardait. 1 : une plateforme de 3 blocs sur 3 (2 : 5 sur 5), le regard tourné vers
-  # le premier bloc
-  plateforme: 0
-
-  # Après une chute. retour : la partie est finie, le joueur revient au point de retour de la zone. relance : son score s'affiche et une
-  # autre partie commence aussitôt, jusqu'à ce qu'il sorte du mode (/jumpsecret quitter, ou /parkour endless stop <joueur> pour un bouton)
-  apres-chute: retour
-  # relance : ticks entre la chute et le nouveau départ (20 = une seconde)
-  relance-ticks: 15
-
   # Un nouveau bloc reste à cette distance (blocs) des blocs des autres joueurs de la zone, autant que possible
   distance-autres-joueurs: 7
 
-  # Sons (NONE : aucun) et particules (nombre pour chaque nouveau bloc), pour le joueur seul. Un son peut être suivi de son volume, puis
-  # de sa hauteur de 0.5 à 2, par exemple BLOCK_NOTE_BLOCK_BASS 0.35 0.6
+  # Sons (NONE : aucun) et particules (nombre pour chaque nouveau bloc), pour le joueur seul
   sons:
     saut: ENTITY_CHICKEN_EGG
-    # true : la hauteur du son de saut monte pendant dix sauts, puis repart d'en bas
-    saut-monte: false
     debut: NONE
     fin: NONE
-    # Le joueur dépasse son record
-    record: NONE
   particules:
     type: CLOUD
     nombre: 10
@@ -265,10 +241,10 @@ infini:
     # Temps laissé au client, au départ, pour recevoir le morceau de monde du premier bloc (secondes)
     installation-secondes: 3.0
 
-  # Récompenses : un message, un son et des commandes à certains scores. Variables {player} {score} {record} (meilleur score du joueur avant la
+  # Récompenses : un message et des commandes à certains scores. Variables {player} {score} {record} (meilleur score du joueur avant la
   # partie) {zone} ; « [p] » en tête d'une commande : jouée par le joueur, sinon par la console. Une entrée peut limiter à des
   # zones (une liste « zones: » de noms de zones) et exiger une permission (permission: nœud, ou !nœud pour l'interdire). Les commandes
-  # d'une entrée sont une liste (« commandes: » puis une ligne « - » par commande). Un son s'écrit comme plus haut (« son: NOM volume hauteur »).
+  # d'une entrée sont une liste (« commandes: » puis une ligne « - » par commande).
   recompenses:
     # immediat : à chaque palier ; fin : les commandes sont jouées à la fin de la partie (les messages restent immédiats)
     moment: immediat
@@ -277,7 +253,6 @@ infini:
       "10":
         message: "&7&l« &e&lSH &8&l» &e{score} &7sauts ! &7Votre record est &e{record}&7."
         message-record: "&7&l« &e&lSH &8&l» &e{score} &7sauts ! &6&lNouveau record !"
-        son: NONE
         commandes:
     # Au score exact. premiere-fois : seulement si le score dépasse le record du joueur.
     scores:
@@ -288,23 +263,10 @@ infini:
     # Une fois par partie, quand le score dépasse celui du premier du classement
     record-serveur:
       message: "&8&l« &a&lSH &8&l» &7Vous êtes actuellement premier du classement."
-      son: NONE
       commandes:
     debut:
       message: ""
-      son: NONE
       commandes:
     fin:
       message: ""
-      son: NONE
-      commandes:
-    # Une seule fois, quand le joueur entre dans le mode puis quand il en sort, même s'il y fait plusieurs parties d'affilée : de quoi lui
-    # donner un objet pour en sortir, puis lui rendre les siens
-    entree:
-      message: ""
-      son: NONE
-      commandes:
-    sortie:
-      message: ""
-      son: NONE
       commandes:
