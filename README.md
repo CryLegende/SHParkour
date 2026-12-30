@@ -16,7 +16,7 @@
 
 Parcours avec checkpoints, hologrammes, médailles de temps et protections, et mode infini où les blocs sont envoyés au seul joueur qui saute.
 
-Utilisé sur : **Opale**.
+Utilisé sur : **Opale**, **Lobby** (mode infini seul, lancé par un objet de la barre).
 
 Objet `toggle-players` : le joueur en parcours voit les autres joueurs en transparence (fantômes, sans armure ni
 objet en main), et de nouveau normalement au clic suivant. Chez lui seul, par paquets (`managers/GhostView`) : les autres
@@ -130,6 +130,10 @@ Des blocs qui apparaissent l'un après l'autre devant le joueur, à l'infini : c
 
 **Les blocs.** Le bloc suivant est à 2 à 5 blocs du précédent sur X ou Z (l'écart vient de la difficulté : `sauts` et `progression` de `config.yml`), au même niveau, un cran plus haut ou plus bas (jamais deux montées de suite, jamais de dénivelé quand l'écart est de 5). Chaque candidat reçoit une note : la colonne du bloc doit être libre dans le monde, la direction où regarde le joueur est tirée au sort un peu plus rarement que les côtés, le demi-tour est le moins probable, et on reste loin des parois de la zone et des blocs des autres joueurs.
 
+`sauts.montee-max` borne l'écart où le bloc suivant peut être plus haut. Un joueur arrêté sur son bloc saute jusqu'à 4,9 blocs au même niveau et 4,1 en montant : avec des écarts de 4 au plus et `montee-max: 3`, tous les sauts se font sans élan (essai `DepartEtPorteeTest`). `blocs-par-difficulte` change la couleur des blocs quand les sauts s'allongent.
+
+**Départ et relance.** `plateforme: 1` fait partir le joueur d'une plateforme de 3 blocs sur 3, le regard tourné vers le premier bloc. `apres-chute: relance` enchaîne les parties : à la chute, le score s'affiche en titre, et une nouvelle partie commence `relance-ticks` plus tard dans la même zone. Le joueur reste dans le mode jusqu'à ce qu'il le quitte (`/jumpsecret quitter`, `/parkour endless stop <joueur>`), qu'il ne bouge plus pendant `inactivite-secondes`, ou qu'il change de serveur. `apres-chute: retour` finit la partie à la première chute.
+
 **Ce que le serveur ne sait pas, la partie le contrôle.** Le serveur ne voit pas ces blocs, donc il laisse un joueur « marcher sur de l'air ». La partie vérifie elle-même :
 - un saut compte quand le joueur est sur le bloc visé (à `controle.distance-validation` du centre, à hauteur du dessus) et pas moins de `controle.delai-min-saut-ticks` après le précédent ;
 - la chute (sous le bloc actuel) et la sortie par le haut mettent fin à la partie ;
@@ -138,15 +142,26 @@ Des blocs qui apparaissent l'un après l'autre devant le joueur, à l'infini : c
 
 **Les clics ne les effacent pas.** Tout paquet de changement de bloc que le serveur envoie au joueur sur une position de ses blocs (réponse à un clic, bloc posé à côté, autre plugin) est réécrit à l'envoi avec son bloc (`infini/PaquetsInfini`) ; un clic de casse ou de pose fait renvoyer les blocs au tick suivant, et ils sont de toute façon renvoyés toutes les deux secondes. Casse, pose et seau sont refusés pendant la partie.
 
-**Pendant la partie** : pas de dégât de chute, la faim ne descend pas sous 7, le joueur ne lâche rien et ne bouge pas d'objet dans son inventaire. Les autres plugins de vol et de double saut se mettent en retrait (marque `shparkour.active`, comme dans un parcours).
+**Pendant la partie** : pas de dégât de chute, la faim ne descend pas sous 7, le joueur ne lâche rien et ne bouge pas d'objet dans son inventaire. Le droit de voler lui est retiré au départ et les autres plugins de vol et de double saut se mettent en retrait (marque `shparkour.active`, comme dans un parcours) ; ils le redonnent eux-mêmes à la fin. Un portail ne lance rien à un joueur en vol, en élytres ou porté ; une commande le pose sur le premier bloc.
 
 **Scores.** Le meilleur score de chaque joueur, par zone, avec la durée de la partie, est gardé dans `playerdata.yml`, ainsi que le nombre de parties commencées. Chaque partie d'au moins un saut est écrite en console (joueur, score, zone, durée, raison). Le classement trie par score, puis par date du record.
 
-**Barre d'action.** À chaque saut, le joueur lit son score et le joueur juste devant lui au classement, avec le score à battre :
+**Barre d'action.** Elle reste affichée pendant toute la partie. À chaque saut, le joueur lit son score et le joueur juste devant lui au classement, avec le score à battre :
 « Score 12 • À battre : Pseudo, 45 ». Dépassé, il laisse la place au suivant ; sans personne devant, le joueur lit qu'il est premier. Les
 joueurs déjà derrière son record ne sont pas nommés. Textes : `infini.score`, `.score-devant` et `.score-premier` de `messages.yml`.
 
-**Récompenses** (`infini.recompenses` de `config.yml`) : un message et des commandes tous les N sauts (`paliers`), à un score précis (`scores`, `premiere-fois`), quand le score dépasse celui du premier du classement (`record-serveur`), au début et à la fin d'une partie ; `moment: fin` joue les commandes à la fin de la partie. Variables `{player}`, `{score}`, `{record}`, `{zone}` ; une commande qui commence par `[p]` est jouée par le joueur.
+**Récompenses** (`infini.recompenses` de `config.yml`) : un message, un son et des commandes tous les N sauts (`paliers`), à un score précis (`scores`, `premiere-fois`), quand le score dépasse celui du premier du classement (`record-serveur`), au début et à la fin d'une partie, à l'entrée dans le mode et à la sortie (`entree`, `sortie` : une fois, même si les parties s'enchaînent) ; `moment: fin` joue les commandes à la fin de la partie. Variables `{player}`, `{score}`, `{record}`, `{zone}` ; une commande qui commence par `[p]` est jouée par le joueur.
+
+**Un bouton dans la barre d'un lobby** se fait avec SHJoinItems : l'objet lance `parkour endless start %player% <zone>`, un second, dans un autre kit, lance `parkour endless stop %player%`. Les deux kits s'échangent par les commandes d'`entree` et de `sortie` :
+
+```yaml
+    entree:
+      commandes:
+        - "shjoinitems kit {player} parcours"
+    sortie:
+      commandes:
+        - "shjoinitems kit {player} auto"
+```
 
 **Placeholders** (la zone est facultative : sans elle, toutes les zones) :
 
@@ -166,7 +181,8 @@ Vol (créatif, spectateur ou donné par un autre plugin), élytres, téléportat
 
 ## Dépendances
 
-- Obligatoires : `PlaceholderAPI`, `FancyHolograms`, `SHInventoryPages`, `packetevents`
+- Obligatoires : `PlaceholderAPI`, `FancyHolograms`, `packetevents`
+- Facultative : `SHInventoryPages` (ses pages sont bloquées pendant un parcours)
 
 ## Commandes
 

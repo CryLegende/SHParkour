@@ -12,12 +12,12 @@ import org.Cry_Legende.sHParkour.listeners.*;
 import org.Cry_Legende.sHParkour.managers.*;
 import org.Cry_Legende.sHParkour.objects.Parkour;
 import org.Cry_Legende.sHParkour.placeholders.ParkourExpansion;
+import org.Cry_Legende.sHParkour.utils.PagesInventaire;
 import org.Cry_Legende.sHParkour.utils.ParkourItems;
 import org.Cry_Legende.socle.Socle;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import org.Cry_Legende.sHInventoryPages.SHInventoryPages;
 import org.Cry_Legende.sHInventoryPages.api.ISHInventoryPagesAPI;
 
 import java.util.Objects;
@@ -47,12 +47,13 @@ public final class SHParkour extends JavaPlugin {
             return;
         }
 
+        // Facultatif : un serveur sans SHInventoryPages n'a pas de pages d'inventaire à bloquer pendant un parcours
         ISHInventoryPagesAPI pages = null;
-        if (Bukkit.getPluginManager().getPlugin("SHInventoryPages") instanceof SHInventoryPages plugin && plugin.isEnabled()) {
-            pages = plugin.getApi();
-        }
-        if (pages == null) {
-            getLogger().warning("SHInventoryPages ne répond pas : les pages d'inventaire ne seront pas bloquées pendant un parcours.");
+        if (Bukkit.getPluginManager().getPlugin("SHInventoryPages") != null) {
+            pages = PagesInventaire.api();
+            if (pages == null) {
+                getLogger().warning("SHInventoryPages ne répond pas : les pages d'inventaire ne seront pas bloquées pendant un parcours.");
+            }
         }
 
         // Initialisation des managers

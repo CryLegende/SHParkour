@@ -2,6 +2,7 @@ package org.Cry_Legende.sHParkour.infini;
 
 import org.Cry_Legende.socle.Couleurs;
 import org.bukkit.Bukkit;
+import org.bukkit.SoundCategory;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 
@@ -15,12 +16,14 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Récompenses du mode infini ({@code infini.recompenses} de config.yml) : un message et des commandes à certains scores.
+ * Récompenses du mode infini ({@code infini.recompenses} de config.yml) : un message, un son et des commandes à certains scores.
  * <ul>
  *   <li>{@code paliers} : tous les N sauts (N = la clé) ;</li>
  *   <li>{@code scores} : au score exact, une seule fois par joueur si {@code premiere-fois} (le score doit dépasser son record) ;</li>
  *   <li>{@code record-serveur} : la première fois, dans une partie, que le score dépasse celui du premier du classement ;</li>
- *   <li>{@code debut} et {@code fin} : au début et à la fin de chaque partie.</li>
+ *   <li>{@code debut} et {@code fin} : au début et à la fin de chaque partie ;</li>
+ *   <li>{@code entree} et {@code sortie} : quand le joueur entre dans le mode et quand il en sort, une fois, même s'il y fait plusieurs
+ *   parties d'affilée ({@code apres-chute: relance}).</li>
  * </ul>
  * Une entrée peut limiter à des {@code zones} et exiger (ou, avec « ! », interdire) une {@code permission}. Variables : {player},
  * {score}, {record} (meilleur score du joueur avant la partie), {zone}. Une commande qui commence par « [p] » est jouée par le
@@ -28,22 +31,23 @@ import java.util.logging.Logger;
  */
 public final class RecompensesInfini {
 
-    /** Une récompense : le message (et celui, à la place, quand le joueur bat son record) et les commandes. */
-    public record Entree(String message, String messageRecord, List<String> commandes, boolean premiereFois,
+    /** Une récompense : le message (et celui, à la place, quand le joueur bat son record), le son et les commandes. */
+    public record Entree(String message, String messageRecord, ReglesInfini.Son son, List<String> commandes, boolean premiereFois,
                          Set<String> zones, String permission) {
 
-        static Entree lire(ConfigurationSection s) {
+        static Entree lire(ConfigurationSection s, Logger log) {
             Set<String> zones = new HashSet<>();
             for (String zone : s.getStringList("zones")) {
                 zones.add(zone.toLowerCase(Locale.ROOT));
             }
             String message = s.getString("message", "");
-            return new Entree(message, s.getString("message-record", message), List.copyOf(s.getStringList("commandes")),
+            return new Entree(message, s.getString("message-record", message),
+                ReglesInfini.lireSon(s.getString("son"), log, "config.yml, " + s.getCurrentPath() + ".son"), List.copyOf(s.getStringList("commandes")),
                 s.getBoolean("premiere-fois", false), Set.copyOf(zones), s.getString("permission", ""));
         }
 
         boolean vide() {
-            return message.isEmpty() && messageRecord.isEmpty() && commandes.isEmpty();
+            return message.isEmpty() && messageRecord.isEmpty() && son == null && commandes.isEmpty();
         }
     }
 
@@ -53,6 +57,8 @@ public final class RecompensesInfini {
     private final Entree recordServeur;
     private final Entree debut;
     private final Entree fin;
+    private final Entree entree;
+    private final Entree sortie;
     private final Logger log;
 
     public RecompensesInfini(ConfigurationSection s, Logger log) {
@@ -60,20 +66,22 @@ public final class RecompensesInfini {
         ConfigurationSection r = s == null ? null : s.getConfigurationSection("recompenses");
         if (r == null) {
             immediat = true;
-            recordServeur = debut = fin = null;
+            recordServeur = debut = fin = entree = sortie = null;
             return;
         }
         immediat = !"fin".equalsIgnoreCase(r.getString("moment", "immediat"));
         remplir(r.getConfigurationSection("paliers"), paliers, "paliers");
         remplir(r.getConfigurationSection("scores"), scores, "scores");
-        recordServeur = entree(r, "record-serveur");
-        debut = entree(r, "debut");
-        fin = entree(r, "fin");
+        recordServeur = lire(r, "record-serveur");
+        debut = lire(r, "debut");
+        fin = lire(r, "fin");
+        entree = lire(r, "entree");
+        sortie = lire(r, "sortie");
     }
 
-    private static Entree entree(ConfigurationSection r, String cle) {
+    private Entree lire(ConfigurationSection r, String cle) {
         ConfigurationSection s = r.getConfigurationSection(cle);
-        return s == null ? null : Entree.lire(s);
+        return s == null ? null : Entree.lire(s, log);
     }
 
     private void remplir(ConfigurationSection section, Map<Integer, Entree> cible, String nom) {
@@ -92,8 +100,18 @@ public final class RecompensesInfini {
                 log.warning("config.yml, infini.recompenses." + nom + "." + cle + " : la clé doit être un nombre de sauts supérieur à 0, ignorée.");
                 continue;
             }
-            cible.put(n, Entree.lire(e));
+            cible.put(n, Entree.lire(e, log));
         }
+    }
+
+    /** Le joueur entre dans le mode. */
+    public void entree(Player joueur, Zone zone, int record) {
+        appliquer(entree, joueur, zone, 0, record, false, null);
+    }
+
+    /** Le joueur sort du mode. */
+    public void sortie(Player joueur, Zone zone, int score, int record) {
+        appliquer(sortie, joueur, zone, score, record, false, null);
     }
 
     /** Début de partie. */
@@ -136,6 +154,9 @@ public final class RecompensesInfini {
         String message = remplacer(brut, joueur, zone, score, record);
         if (!message.isEmpty()) {
             joueur.sendMessage(Couleurs.codes(message));
+        }
+        if (e.son() != null) {
+            joueur.playSound(joueur.getLocation(), e.son().son(), SoundCategory.MASTER, e.son().volume(), e.son().hauteur());
         }
         for (String commande : e.commandes()) {
             String c = remplacer(commande, joueur, zone, score, record);

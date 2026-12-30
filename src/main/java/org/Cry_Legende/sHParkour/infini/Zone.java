@@ -103,9 +103,25 @@ public final class Zone {
         return Math.min(d, Math.abs(b.z() - zMin));
     }
 
+    /** Vrai si l'autre zone couvre exactement le même volume du même monde. */
+    public boolean memeLieu(Zone autre) {
+        return monde.equals(autre.monde) && coin1().equals(autre.coin1()) && coin2().equals(autre.coin2());
+    }
+
+    /** Le plus petit des trois côtés de la zone, en blocs. */
+    public int plusPetitCote() {
+        return Math.min(Math.min(xMax - xMin, yMax - yMin), zMax - zMin) + 1;
+    }
+
     /** Position de départ tirée au hasard dans la zone. */
     public Bloc auHasard(java.util.Random hasard) {
-        return new Bloc(entre(hasard, xMin, xMax), entre(hasard, yMin, yMax), entre(hasard, zMin, zMax));
+        return auHasard(hasard, 0);
+    }
+
+    /** La même, à {@code marge} blocs au moins de chaque paroi (la marge doit tenir deux fois dans le plus petit côté). */
+    public Bloc auHasard(java.util.Random hasard, int marge) {
+        return new Bloc(entre(hasard, xMin + marge, xMax - marge), entre(hasard, yMin + marge, yMax - marge),
+            entre(hasard, zMin + marge, zMax - marge));
     }
 
     private static int entre(java.util.Random hasard, int min, int max) {

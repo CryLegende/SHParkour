@@ -160,6 +160,9 @@ infini:
   deja-parcours: "&7&l« &c&lSH &8&l» &7Vous êtes déjà dans un parcours, quittez-le d'abord."
   debut: "&7&l« &e&lSH &8&l» &7Vous entrez en mode parcours. Votre record : &f{score}&7."
   debut-premier: "&7&l« &e&lSH &8&l» &7Vous entrez en mode parcours"
+  # Barre d'action avant le premier saut (vide : rien). Elle reste affichée, comme le score ensuite.
+  attente: "&7&l« &7Sautez sur le bloc suivant &8• &7Votre record : &f{record} &8&l»"
+  attente-premier: "&7&l« &7Sautez sur le bloc suivant &8&l»"
   # Barre d'action à chaque saut réussi
   score: "&7&l« &7Score &r&l{score} &8&l»"
   # Les deux qui la remplacent quand le classement n'est pas vide. score-devant : {joueur} est juste devant au classement, avec un
@@ -173,6 +176,15 @@ infini:
   arret: "&7&l« &e&lSH &8&l» &7Vous avez arrêté le parcours, vous avez fait &r{score} jumps"
   record: "&7&l« &e&lSH &8&l» &7Vous avez battu votre ancien record qui était de &f{ancien} jumps &7!"
   erreur: "&7&l« &c&lSH &8&l» &7Impossible de lancer le parcours pour le moment, réessayez dans un instant."
+  # Quand une chute relance une partie (infini.apres-chute de config.yml) : le titre affiché pendant que le joueur tombe, puis le message de
+  # sa sortie du mode. {s} : la marque du pluriel. sous-titre-premier : son tout premier score.
+  relance:
+    titre: "&f{score} &7saut{s}"
+    sous-titre: "&7Votre record : &f{record}"
+    sous-titre-record: "&aNouveau record &7(avant : {record})"
+    sous-titre-premier: "&7Votre premier score, à battre"
+  sortie: "&7&l« &e&lSH &8&l» &7Vous quittez le parcours. Votre record : &f{record} &7saut{s}."
+  sortie-sans-record: "&7&l« &e&lSH &8&l» &7Vous quittez le parcours."
   raisons:
     inactif: "Vous étiez AFK"
     teleport: "Vous vous êtes téléporté"

@@ -55,7 +55,7 @@ public final class EcouteursInfini implements Listener {
         }
         ManagerInfini.Portail portail = manager.portailEn(vers.getWorld().getName(), x, y, z);
         if (portail != null) {
-            manager.demarrer(joueur, portail.zone().isEmpty() ? null : portail.zone());
+            manager.demarrer(joueur, portail.zone().isEmpty() ? null : portail.zone(), false);
         }
     }
 

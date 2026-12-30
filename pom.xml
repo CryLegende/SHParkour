@@ -13,7 +13,7 @@
 
     <groupId>org.Cry_Legende</groupId>
     <artifactId>SHParkour</artifactId>
-    <version>1.11.3</version>
+    <version>1.12.0</version>
     <packaging>jar</packaging>
 
     <name>SHParkour</name>
