@@ -178,7 +178,7 @@ public final class GhostView {
         }
         for (Player ghost : fresh) {
             int id = ghost.getEntityId();
-            send(viewer, new WrapperPlayServerEntityMetadata(id, List.of(new EntityData<>(FLAGS, EntityDataTypes.BYTE, (byte) (flags(ghost) | INVISIBLE)))));
+            annoncer(viewer, new WrapperPlayServerEntityMetadata(id, List.of(new EntityData<>(FLAGS, EntityDataTypes.BYTE, (byte) (flags(ghost) | INVISIBLE)))));
             send(viewer, new WrapperPlayServerEntityEquipment(id, empty));
         }
     }
@@ -237,7 +237,7 @@ public final class GhostView {
         for (Integer id : state.ghosts.keySet()) {
             Player ghost = online.get(id);
             if (ghost != null) {
-                send(viewer, new WrapperPlayServerEntityMetadata(id, List.of(new EntityData<>(FLAGS, EntityDataTypes.BYTE, flags(ghost)))));
+                annoncer(viewer, new WrapperPlayServerEntityMetadata(id, List.of(new EntityData<>(FLAGS, EntityDataTypes.BYTE, flags(ghost)))));
                 send(viewer, new WrapperPlayServerEntityEquipment(id, equipment(ghost)));
             }
         }
@@ -344,6 +344,15 @@ public final class GhostView {
     private static void send(Player viewer, PacketWrapper<?> packet) {
         try {
             PacketEvents.getAPI().getPlayerManager().sendPacketSilently(viewer, packet);
+        } catch (RuntimeException ignored) {
+            // joueur en cours de déconnexion
+        }
+    }
+
+    /** Transparent ou de nouveau visible : dit comme le ferait le serveur, pour que les ailes et l'objet en 3D posés sur lui par d'autres plugins suivent. */
+    private static void annoncer(Player viewer, WrapperPlayServerEntityMetadata packet) {
+        try {
+            PacketEvents.getAPI().getPlayerManager().sendPacket(viewer, packet);
         } catch (RuntimeException ignored) {
             // joueur en cours de déconnexion
         }
