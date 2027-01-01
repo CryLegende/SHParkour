@@ -166,7 +166,7 @@ Vol (créatif, spectateur ou donné par un autre plugin), élytres, téléportat
 
 ## Dépendances
 
-- Obligatoires : `PlaceholderAPI`, `SHAffichages`, `SHInventoryPages`, `packetevents`
+- Obligatoires : `PlaceholderAPI`, `SHNPCHolograms`, `SHInventoryPages`, `packetevents`
 
 ## Commandes
 

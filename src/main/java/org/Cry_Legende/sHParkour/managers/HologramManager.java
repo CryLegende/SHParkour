@@ -1,8 +1,8 @@
 package org.Cry_Legende.sHParkour.managers;
 
-import org.Cry_Legende.sHAffichages.api.Affichage;
-import org.Cry_Legende.sHAffichages.api.Affichages;
-import org.Cry_Legende.sHAffichages.api.ReglagesHologramme;
+import org.Cry_Legende.sHNPCHolograms.api.Affichage;
+import org.Cry_Legende.sHNPCHolograms.api.Affichages;
+import org.Cry_Legende.sHNPCHolograms.api.ReglagesHologramme;
 import org.Cry_Legende.sHParkour.SHParkour;
 import org.Cry_Legende.sHParkour.objects.Parkour;
 import org.Cry_Legende.socle.Couleurs;
@@ -39,7 +39,7 @@ public class HologramManager {
         Affichages.hologramme(name).ifPresent(Affichage::retirer);
     }
 
-    /** Demande tous ceux de ce parcours ; un hologramme déjà posé reste tel quel. SHAffichages ne les envoie qu'aux joueurs proches. */
+    /** Demande tous ceux de ce parcours ; un hologramme déjà posé reste tel quel. SHNPCHolograms ne les envoie qu'aux joueurs proches. */
     public void createMissing(Parkour parkour) {
         create(parkour, "start");
         create(parkour, "end");

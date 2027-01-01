@@ -2,7 +2,7 @@ package org.Cry_Legende.sHParkour;
 
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.event.PacketListenerCommon;
-import org.Cry_Legende.sHAffichages.api.Affichages;
+import org.Cry_Legende.sHNPCHolograms.api.Affichages;
 import org.Cry_Legende.sHParkour.commands.ParkourCommand;
 import org.Cry_Legende.sHParkour.infini.CommandesInfini;
 import org.Cry_Legende.sHParkour.infini.EcouteursInfini;
@@ -42,7 +42,7 @@ public final class SHParkour extends JavaPlugin {
 
         // Vérification des dépendances
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") == null || !Affichages.pret()) {
-            getLogger().severe("Une dépendance requise (PlaceholderAPI ou SHAffichages) est manquante. Désactivation...");
+            getLogger().severe("Une dépendance requise (PlaceholderAPI ou SHNPCHolograms) est manquante. Désactivation...");
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
