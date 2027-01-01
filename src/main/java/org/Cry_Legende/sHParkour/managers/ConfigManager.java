@@ -46,7 +46,6 @@ public class ConfigManager {
     // Options lues à chaque pas de joueur, calculées une fois par lecture de config.yml
     private volatile boolean fallProtectionEnabled = true;
     private volatile double maxFallDistance = 8.0;
-    private volatile double hologramDistanceSquared = 2500.0;
     private volatile Set<String> whitelistedCommands = Set.of();
     private volatile String actionbarFormat = "&b{parkour_display_name} &7| Temps: &f{time}";
 
@@ -113,8 +112,6 @@ public class ConfigManager {
         }
         fallProtectionEnabled = mainConfig.getBoolean("fall-protection.enabled", true);
         maxFallDistance = mainConfig.getDouble("fall-protection.max-fall-distance", 8.0);
-        double distance = mainConfig.getDouble("hologrammes.distance-apparition", 50);
-        hologramDistanceSquared = distance * distance;
         actionbarFormat = mainConfig.getString("actionbar-format", "&b{parkour_display_name} &7| Temps: &f{time}");
         whitelistedCommands = buildWhitelistedCommands();
     }
@@ -184,11 +181,6 @@ public class ConfigManager {
     /** config.yml, fall-protection.max-fall-distance (0 ou moins : pas de limite). */
     public double getMaxFallDistance() {
         return maxFallDistance;
-    }
-
-    /** Carré de hologrammes.distance-apparition : distance à laquelle un joueur fait apparaître les hologrammes. */
-    public double getHologramDistanceSquared() {
-        return hologramDistanceSquared;
     }
 
     /** Effets de potion retirés à un joueur en parcours (config.yml effets-interdits). */

@@ -1,28 +1,24 @@
 package org.Cry_Legende.sHParkour.managers;
 
-import de.oliver.fancyholograms.api.data.TextHologramData;
-import de.oliver.fancyholograms.api.hologram.Hologram;
+import org.Cry_Legende.sHAffichages.api.Affichage;
+import org.Cry_Legende.sHAffichages.api.Affichages;
+import org.Cry_Legende.sHAffichages.api.ReglagesHologramme;
 import org.Cry_Legende.sHParkour.SHParkour;
 import org.Cry_Legende.sHParkour.objects.Parkour;
 import org.Cry_Legende.socle.Couleurs;
 import org.bukkit.Bukkit;
-import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.entity.Display;
 
 import java.util.List;
-import java.util.logging.Level;
 
 public class HologramManager {
 
     private final SHParkour plugin;
-    private final de.oliver.fancyholograms.api.HologramManager hologramManagerAPI;
 
     public HologramManager(SHParkour plugin) {
         this.plugin = plugin;
-        this.hologramManagerAPI = de.oliver.fancyholograms.api.FancyHologramsPlugin.get().getHologramManager();
     }
 
     public void deleteHolograms(Parkour parkour) {
@@ -40,10 +36,19 @@ public class HologramManager {
     }
 
     private void deleteHologramByName(String name) {
-        hologramManagerAPI.getHologram(name).ifPresent(hologramManagerAPI::removeHologram);
+        Affichages.hologramme(name).ifPresent(Affichage::retirer);
     }
 
-    public void createSpecificHologram(Parkour parkour, String type) {
+    /** Demande tous ceux de ce parcours ; un hologramme déjà posé reste tel quel. SHAffichages ne les envoie qu'aux joueurs proches. */
+    public void createMissing(Parkour parkour) {
+        create(parkour, "start");
+        create(parkour, "end");
+        for (int i = 0; i < parkour.getCheckpointCount(); i++) {
+            create(parkour, "checkpoint_" + i);
+        }
+    }
+
+    private void create(Parkour parkour, String type) {
         FileConfiguration parkourConfig = parkour.getConfig();
         ConfigurationSection holoConfig = parkourConfig == null ? null : parkourConfig.getConfigurationSection("holograms");
         if (holoConfig == null) return;
@@ -90,9 +95,9 @@ public class HologramManager {
         final int[] finalArgs = args;
 
         Bukkit.getScheduler().runTask(plugin, () -> {
-            // Demandé au pas d'un joueur, posé au tick suivant : entre les deux, le parcours a pu être supprimé, rechargé ou son
-            // point déplacé. Posé quand même, l'hologramme (persistant) resterait à l'ancien endroit ou sans parcours, et son nom
-            // pris empêcherait de poser le bon : le pas suivant redemande celui du parcours tel qu'il est.
+            // Demandé à un changement du parcours, posé au tick suivant : entre les deux, le parcours a pu être supprimé, rechargé ou son
+            // point déplacé. Posé quand même, l'hologramme resterait à l'ancien endroit ou sans parcours, et son nom
+            // pris empêcherait de poser le bon, que chaque changement redemande.
             if (plugin.getParkourManager().getParkour(parkour.getInternalName()) != parkour
                 || !finalBaseLocation.equals(pointOf(parkour, type))) {
                 return;
@@ -120,14 +125,7 @@ public class HologramManager {
     }
 
     private void createHologram(String name, Location baseLocation, double offsetY, List<String> lines, Parkour parkour, int... args) {
-        if (hologramManagerAPI.getHologram(name).isPresent()) return;
-
-        Location holoLocation = baseLocation.getBlock().getLocation().clone().add(0.5, offsetY, 0.5);
-        TextHologramData data = new TextHologramData(name, holoLocation);
-
-        data.setTextShadow(true);
-        data.setBillboard(Display.Billboard.VERTICAL);
-        data.setBackground(Color.fromARGB(0, 0, 0, 0));
+        if (Affichages.hologramme(name).isPresent()) return;
 
         List<String> processedLines = lines.stream()
             .map(Couleurs::codes)
@@ -135,25 +133,9 @@ public class HologramManager {
             .map(line -> (args.length > 0) ? line.replace("{checkpoint_index}", String.valueOf(args[0])) : line)
             .toList();
 
-        data.setText(processedLines);
-        // Sans intervalle, FancyHolograms ne recalcule jamais les placeholders (meilleur temps, classement).
-        if (processedLines.stream().anyMatch(line -> line.indexOf('%') >= 0)) {
-            data.setTextUpdateInterval(Math.max(1, plugin.getConfigManager().getMainConfig()
-                .getInt("hologrammes.rafraichissement-ms", 10_000)));
-        }
-        data.setPersistent(true);
-
-        Hologram hologramObject;
-        try {
-            hologramObject = hologramManagerAPI.create(data);
-
-            if (hologramObject != null) {
-                hologramManagerAPI.addHologram(hologramObject);
-            } else {
-                plugin.getLogger().log(Level.SEVERE, "L'API FancyHolograms a retourné 'null' lors de la création de l'hologramme '" + name + "'.");
-            }
-        } catch (Exception e) {
-            plugin.getLogger().log(Level.SEVERE, "Hologramme '" + name + "' non créé", e);
-        }
+        // Ses placeholders (meilleur temps, classement) se relisent à cet intervalle.
+        Affichages.hologramme(plugin, name, new ReglagesHologramme(baseLocation.getBlock().getLocation().add(0.5, offsetY, 0.5))
+            .texte(processedLines)
+            .rafraichir(Math.max(1, plugin.getConfigManager().getMainConfig().getInt("hologrammes.rafraichissement-ms", 10_000))));
     }
 }

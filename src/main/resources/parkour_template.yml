@@ -35,7 +35,7 @@ plates:
   checkpoint: "STONE_PRESSURE_PLATE"
   end: "LIGHT_WEIGHTED_PRESSURE_PLATE"
 
-# --- Hologrammes (FancyHolograms) ---
+# --- Hologrammes ---
 # offset-y : hauteur au-dessus de la plaque, en blocs. {parkour_display_name} : nom affiché ; {parkour_name} : nom du fichier ;
 # {checkpoint_index} : numéro du checkpoint.
 holograms:

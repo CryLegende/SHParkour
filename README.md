@@ -45,7 +45,7 @@ Un fichier abîmé n'est jamais écrasé. Celui d'un parcours : ses réglages d'
 | `%shparkour_<parcours>_medals%` | Nombre de médailles de temps obtenues par le joueur |
 | `%shparkour_<parcours>_medal%` | Sa médaille la plus difficile (nom sans couleur), `N/A` sinon |
 
-Un hologramme FancyHolograms qui affiche ces placeholders doit avoir un `update_text_interval` (par exemple `10s`), sinon son texte n'est jamais recalculé et un temps retiré reste affiché.
+Un hologramme de l'équipe qui affiche ces placeholders se relit toutes les secondes ; `/holo set <nom> rafraichir 10` suffit pour un classement.
 
 ## Médailles de temps
 
@@ -166,7 +166,7 @@ Vol (créatif, spectateur ou donné par un autre plugin), élytres, téléportat
 
 ## Dépendances
 
-- Obligatoires : `PlaceholderAPI`, `FancyHolograms`, `SHInventoryPages`, `packetevents`
+- Obligatoires : `PlaceholderAPI`, `SHAffichages`, `SHInventoryPages`, `packetevents`
 
 ## Commandes
 

@@ -2,7 +2,7 @@ package org.Cry_Legende.sHParkour;
 
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.event.PacketListenerCommon;
-import de.oliver.fancyholograms.api.FancyHologramsPlugin;
+import org.Cry_Legende.sHAffichages.api.Affichages;
 import org.Cry_Legende.sHParkour.commands.ParkourCommand;
 import org.Cry_Legende.sHParkour.infini.CommandesInfini;
 import org.Cry_Legende.sHParkour.infini.EcouteursInfini;
@@ -41,8 +41,8 @@ public final class SHParkour extends JavaPlugin {
         Socle.demarrer(this);
 
         // Vérification des dépendances
-        if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") == null || !FancyHologramsPlugin.isEnabled()) {
-            getLogger().severe("Une dépendance requise (PlaceholderAPI ou FancyHolograms) est manquante. Désactivation...");
+        if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") == null || !Affichages.pret()) {
+            getLogger().severe("Une dépendance requise (PlaceholderAPI ou SHAffichages) est manquante. Désactivation...");
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
@@ -80,7 +80,6 @@ public final class SHParkour extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new PlayerInteractListener(this), this);
         getServer().getPluginManager().registerEvents(new ProtectionListener(this), this);
         getServer().getPluginManager().registerEvents(new PlayerConnectionListener(this), this);
-        getServer().getPluginManager().registerEvents(new HologramVisibilityListener(this), this);
         getServer().getPluginManager().registerEvents(new WorldListener(this), this);
 
         // Mode infini : événements, paquets de blocs, commande des joueurs

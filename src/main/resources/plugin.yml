@@ -4,7 +4,7 @@ main: org.Cry_Legende.sHParkour.SHParkour
 api-version: '1.21'
 author: Cry_Legende
 description: Parcours avec checkpoints, hologrammes, médailles de temps et protections, et mode infini où les blocs sont envoyés au seul joueur qui saute.
-depend: [PlaceholderAPI, FancyHolograms, SHInventoryPages, packetevents]
+depend: [PlaceholderAPI, SHAffichages, SHInventoryPages, packetevents]
 commands:
   parkour:
     description: Commande principale du plugin SHParkour.

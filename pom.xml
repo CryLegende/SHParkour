@@ -13,7 +13,7 @@
 
     <groupId>org.Cry_Legende</groupId>
     <artifactId>SHParkour</artifactId>
-    <version>1.11.3</version>
+    <version>1.11.4</version>
     <packaging>jar</packaging>
 
     <name>SHParkour</name>
@@ -42,11 +42,6 @@
             <url>https://oss.sonatype.org/content/groups/public/</url>
         </repository>
         <repository>
-            <id>fancyinnovations-releases</id>
-            <name>FancyInnovations Repository</name>
-            <url>https://repo.fancyinnovations.com/releases</url>
-        </repository>
-        <repository>
             <id>placeholderapi</id>
             <url>https://repo.extendedclip.com/content/repositories/placeholderapi/</url>
         </repository>
@@ -66,9 +61,9 @@
             <artifactId>paper-api</artifactId>
         </dependency>
         <dependency>
-            <groupId>de.oliver</groupId>
-            <artifactId>FancyHolograms</artifactId>
-            <version>2.5.0</version>
+            <groupId>org.Cry_Legende</groupId>
+            <artifactId>SHAffichages</artifactId>
+            <version>1.0.0</version>
             <scope>provided</scope>
         </dependency>
         <dependency>

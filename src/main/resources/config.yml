@@ -2,8 +2,8 @@
 #                      SHParkour - Configuration                           #
 # ======================================================================== #
 #
-# Plugin : parcours de parkour avec plaques de pression (départ, checkpoints, arrivée), hologrammes
-# FancyHolograms, classements, récompenses de première arrivée, médailles de temps et protections pendant la course ;
+# Plugin : parcours de parkour avec plaques de pression (départ, checkpoints, arrivée), hologrammes,
+# classements, récompenses de première arrivée, médailles de temps et protections pendant la course ;
 # et mode infini : des blocs qui apparaissent l'un après l'autre devant le joueur, envoyés à lui seul (section « infini »
 # en bas de ce fichier ; zones et portails dans infini.yml).
 # Chaque parcours a son fichier dans parkours/ (modèle : parkour_template.yml). Les textes envoyés aux joueurs sont
@@ -99,8 +99,6 @@ reprise:
       message: reprise.refus-mini-jeu
 
 hologrammes:
-  # Distance, en blocs, à laquelle un joueur fait apparaître les hologrammes d'un parcours
-  distance-apparition: 50
   # Mise à jour des hologrammes qui affichent des placeholders (meilleur temps, classement), en millisecondes
   rafraichissement-ms: 10000
 

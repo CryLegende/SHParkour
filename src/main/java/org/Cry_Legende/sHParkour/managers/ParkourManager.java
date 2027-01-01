@@ -178,7 +178,7 @@ public class ParkourManager {
     }
 
     /**
-     * Reconstruit l'index des plaques et des hologrammes : à appeler quand un parcours est chargé, retiré ou qu'un de ses points
+     * Reconstruit l'index des plaques et pose les hologrammes qui manquent : à appeler quand un parcours est chargé, retiré ou qu'un de ses points
      * change. Les écouteurs lisent l'instantané précédent jusqu'à ce que le nouveau soit en place.
      */
     public void rebuildIndex() {
@@ -188,9 +188,10 @@ public class ParkourManager {
             for (Location checkpoint : parkour.getCheckpoints()) {
                 checkpoints.add(point(checkpoint));
             }
-            builder.add(parkour, parkour.getInternalName(), point(parkour.getStart()), point(parkour.getEnd()), checkpoints);
+            builder.add(parkour, point(parkour.getStart()), point(parkour.getEnd()), checkpoints);
         }
         index = builder.build();
+        parkours.values().forEach(plugin.getHologramManager()::createMissing);
     }
 
     private static ParkourIndex.Point point(Location location) {
